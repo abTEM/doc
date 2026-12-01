@@ -121,9 +121,9 @@ Both packages track `dask` closely, so it is worth checking that a simple
 multi-GPU computation runs after installing this way.
 ```
 
-#### AMD (ROCm)
+#### AMD (ROCm, experimental)
 
-*ab*TEM runs on AMD GPUs through CuPy built for [ROCm](https://rocm.docs.amd.com/), on Linux. There is no CuPy wheel for current ROCm releases on PyPI, so CuPy is built from source for your GPU. This needs a ROCm installation with its development headers (HIP and `hipcc`, hipBLAS, hipFFT, hipRAND, hipSPARSE, rocSOLVER, rocThrust, hipCUB) and the Python headers. The build takes 5 to 20 minutes, depending on the number of CPU cores.
+*ab*TEM runs on AMD GPUs through CuPy built for [ROCm](https://rocm.docs.amd.com/), on Linux. ROCm support is experimental: it has been tested on the two GPUs in the table below. There is no CuPy wheel for current ROCm releases on PyPI, so CuPy is built from source for your GPU. This needs a ROCm installation with its development headers (HIP and `hipcc`, hipBLAS, hipFFT, hipRAND, hipSPARSE, rocSOLVER, rocThrust, hipCUB) and the Python headers. The build takes 5 to 20 minutes, depending on the number of CPU cores.
 
 Find your GPU's target name (for example `gfx90a` for an MI250X, `gfx1151` for a Radeon 8050S):
 
