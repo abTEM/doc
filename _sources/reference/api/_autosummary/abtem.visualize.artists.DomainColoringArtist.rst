@@ -18,6 +18,7 @@ DomainColoringArtist
    
       ~DomainColoringArtist.__init__
       ~DomainColoringArtist.add_area_indicator
+      ~DomainColoringArtist.drawn_values
       ~DomainColoringArtist.get_power
       ~DomainColoringArtist.get_value_limits
       ~DomainColoringArtist.get_xlim

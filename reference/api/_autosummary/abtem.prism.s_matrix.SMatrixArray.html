@@ -36,7 +36,7 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-thebe.css?v=4fa983c6" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
@@ -55,7 +55,7 @@
     <script>let toggleOpenOnPrint = 'true';</script>
     <script src="../../../_static/togglebutton.js?v=b8b12719"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
-    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script>const THEBE_JS_URL = "https://unpkg.com/thebe@0.8.2/lib/index.js"; const thebe_selector = ".thebe,.cell"; const thebe_selector_input = "pre"; const thebe_selector_output = ".output, .cell_output"</script>
     <script async="async" src="../../../_static/sphinx-thebe.js?v=c100c467"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
@@ -935,7 +935,7 @@ metadata of measurements derived from the waves.</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#abtem.prism.s_matrix.SMatrixArray.expand_dims" title="abtem.prism.s_matrix.SMatrixArray.expand_dims"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expand_dims</span></code></a>([axis, axis_metadata])</p></td>
 <td><p>Expand the shape of the array object.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#abtem.prism.s_matrix.SMatrixArray.from_array_and_metadata" title="abtem.prism.s_matrix.SMatrixArray.from_array_and_metadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_array_and_metadata</span></code></a>(axes_metadata, metadata)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#abtem.prism.s_matrix.SMatrixArray.from_array_and_metadata" title="abtem.prism.s_matrix.SMatrixArray.from_array_and_metadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_array_and_metadata</span></code></a>(array, ...)</p></td>
 <td><p>Creates array object from a given array and metadata.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#abtem.prism.s_matrix.SMatrixArray.from_zarr" title="abtem.prism.s_matrix.SMatrixArray.from_zarr"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_zarr</span></code></a>(url[, chunks])</p></td>
@@ -1414,7 +1414,7 @@ position.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="abtem.prism.s_matrix.SMatrixArray.from_array_and_metadata">
-<span class="sig-name descname"><span class="pre">from_array_and_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes_metadata</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../_modules/abtem/prism/s_matrix.html#SMatrixArray.from_array_and_metadata"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#abtem.prism.s_matrix.SMatrixArray.from_array_and_metadata" title="Link to this definition">#</a></dt>
+<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_array_and_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">array</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axes_metadata</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../_modules/abtem/prism/s_matrix.html#SMatrixArray.from_array_and_metadata"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#abtem.prism.s_matrix.SMatrixArray.from_array_and_metadata" title="Link to this definition">#</a></dt>
 <dd><p>Creates array object from a given array and metadata.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1630,6 +1630,10 @@ one. Default is False.</p></li>
 <dt class="sig sig-object py" id="abtem.prism.s_matrix.SMatrixArray.no_base_chunks">
 <span class="sig-name descname"><span class="pre">no_base_chunks</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#abtem.prism.s_matrix.SMatrixArray.no_base_chunks" title="Link to this definition">#</a></dt>
 <dd><p>Rechunk to remove chunks across the base dimensions.</p>
+<p>An array whose base dimensions are in one chunk is returned as it is.
+Otherwise dask chooses the chunks of the ensemble dimensions again, so that
+a block holds the whole base array of as many members as fit dask’s
+<cite>array.chunk-size</cite>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -1684,13 +1688,16 @@ Default is None (aperture is set by the planewave cutoff).</p></li>
 better utilize thread parallelization, but requires more memory and floating
 point operations. If ‘auto’ (default), the batch size is automatically
 chosen based on the abtem user configuration settings “dask.chunk-size” and
-“dask.chunk-size-gpu”.</p></li>
+“dask.chunk-size-gpu”, counting the region that spans the positions of a
+batch when the waves are cropped to a window.
+If ‘auto’, a batch holds the reduced waves of every exit plane and
+S-matrix ensemble member within the chunk size.</p></li>
 <li><p><strong>rechunk</strong> (<em>two int</em><em> or </em><em>str</em><em>, </em><em>optional</em>) – Partitioning of the scan. The scattering matrix will be reduced in similarly
 partitioned chunks. Should be equal to or greater than the interpolation.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Union</span></code>[<a class="reference internal" href="abtem.measurements.BaseMeasurements.html#abtem.measurements.BaseMeasurements" title="abtem.measurements.BaseMeasurements"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseMeasurements</span></code></a>, <a class="reference internal" href="abtem.waves.Waves.html#abtem.waves.Waves" title="abtem.waves.Waves"><code class="xref py py-class docutils literal notranslate"><span class="pre">Waves</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-data docutils literal notranslate"><span class="pre">Union</span></code>[<a class="reference internal" href="abtem.measurements.BaseMeasurements.html#abtem.measurements.BaseMeasurements" title="abtem.measurements.BaseMeasurements"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseMeasurements</span></code></a>, <a class="reference internal" href="abtem.waves.Waves.html#abtem.waves.Waves" title="abtem.waves.Waves"><code class="xref py py-class docutils literal notranslate"><span class="pre">Waves</span></code></a>]]]</span></p>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="abtem.measurements.BaseMeasurements.html#abtem.measurements.BaseMeasurements" title="abtem.measurements.BaseMeasurements"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseMeasurements</span></code></a> | <a class="reference internal" href="abtem.waves.Waves.html#abtem.waves.Waves" title="abtem.waves.Waves"><code class="xref py py-class docutils literal notranslate"><span class="pre">Waves</span></code></a> | <code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<a class="reference internal" href="abtem.measurements.BaseMeasurements.html#abtem.measurements.BaseMeasurements" title="abtem.measurements.BaseMeasurements"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseMeasurements</span></code></a> | <a class="reference internal" href="abtem.waves.Waves.html#abtem.waves.Waves" title="abtem.waves.Waves"><code class="xref py py-class docutils literal notranslate"><span class="pre">Waves</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1722,7 +1729,10 @@ coefficients in the reduction of the SMatrix.</p></li>
 better utilize thread parallelization, but requires more memory and floating
 point operations. If ‘auto’ (default), the batch size is automatically
 chosen based on the abtem user configuration settings “dask.chunk-size” and
-“dask.chunk-size-gpu”.</p></li>
+“dask.chunk-size-gpu”, counting the region that spans the positions of a
+batch when the waves are cropped to a window.
+If ‘auto’, a batch holds the reduced waves of every exit plane and
+S-matrix ensemble member within the chunk size.</p></li>
 <li><p><strong>rechunk</strong> (<em>str</em><em> or </em><em>tuple</em><em> of </em><em>int</em><em>, </em><em>optional</em>) – Parallel reduction of the SMatrix requires rechunking the Dask array from
 chunking along the expansion axis to chunking over the spatial axes.
 If given as a tuple of int of length the SMatrix is rechunked to have those
@@ -1749,7 +1759,8 @@ interpolation factor.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="abtem.prism.s_matrix.SMatrixArray.set_ensemble_axes_metadata">
 <span class="sig-name descname"><span class="pre">set_ensemble_axes_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes_metadata</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#abtem.prism.s_matrix.SMatrixArray.set_ensemble_axes_metadata" title="Link to this definition">#</a></dt>
-<dd><p>Sets the axes metadata of an ensemble axis.</p>
+<dd><p>Sets the axes metadata of an ensemble axis. The axes metadata are left
+unchanged when the new axis is refused.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1757,8 +1768,12 @@ interpolation factor.</p></li>
 <li><p><strong>axis</strong> (<em>int</em>) – The axis to set.</p></li>
 </ul>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Self</span></code></span></p>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>RuntimeError</strong> – If the axis metadata does not fit the dimension, for example an ordinal
+    axis with a different number of values.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Self</span></code></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -2173,7 +2188,7 @@ functions is displaced.</p>
   <div class="footer-item">
     
 <div class="extra_footer">
-  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.11.</p>
+  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.12.</p>
 </div>
   </div>
   

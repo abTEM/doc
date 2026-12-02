@@ -18,6 +18,7 @@ ImageArtist
    
       ~ImageArtist.__init__
       ~ImageArtist.add_area_indicator
+      ~ImageArtist.drawn_values
       ~ImageArtist.get_power
       ~ImageArtist.get_value_limits
       ~ImageArtist.get_xlim

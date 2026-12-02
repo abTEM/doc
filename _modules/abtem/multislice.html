@@ -35,7 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-thebe.css?v=4fa983c6" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
@@ -54,7 +54,7 @@
     <script>let toggleOpenOnPrint = 'true';</script>
     <script src="../../_static/togglebutton.js?v=b8b12719"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
-    <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
     <script>const THEBE_JS_URL = "https://unpkg.com/thebe@0.8.2/lib/index.js"; const thebe_selector = ".thebe,.cell"; const thebe_selector_input = "pre"; const thebe_selector_output = ".output, .cell_output"</script>
     <script async="async" src="../../_static/sphinx-thebe.js?v=c100c467"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
@@ -726,6 +726,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">weakref</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">bisect</span><span class="w"> </span><span class="kn">import</span> <span class="n">bisect_left</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
@@ -745,7 +746,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">_wrap_with_array</span><span class="p">,</span> <span class="n">unpack_blockwise_args</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.fft</span><span class="w"> </span><span class="kn">import</span> <span class="n">CachedFFTWConvolution</span><span class="p">,</span> <span class="n">fft2_convolve</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.grid</span><span class="w"> </span><span class="kn">import</span> <span class="n">spatial_frequencies</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">expand_dims_to_broadcast</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">expand_dims_to_broadcast</span><span class="p">,</span> <span class="n">get_dtype</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.detectors</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseDetector</span><span class="p">,</span> <span class="n">WavesDetector</span><span class="p">,</span> <span class="n">validate_detectors</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.finite_difference</span><span class="w"> </span><span class="kn">import</span> <span class="n">LaplaceOperator</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.finite_difference</span><span class="w"> </span><span class="kn">import</span> <span class="n">multislice_step</span> <span class="k">as</span> <span class="n">realspace_multislice_step</span>
@@ -833,6 +834,54 @@
     <span class="k">return</span> <span class="n">array</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_apply_tilt_of_waves</span><span class="p">(</span><span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">waves</span><span class="p">:</span> <span class="n">Waves</span><span class="p">,</span> <span class="n">thickness</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Multiply a Fourier-space array by the translation of the beams of ``waves`` by</span>
+<span class="sd">    ``tan(tilt) * thickness``, for the base tilt and every tilt axis. The array gets</span>
+<span class="sd">    the ensemble axes of the tilts; without tilt it is returned as it is."""</span>
+    <span class="k">if</span> <span class="n">waves</span><span class="o">.</span><span class="n">base_tilt</span> <span class="o">!=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">):</span>
+        <span class="n">array</span> <span class="o">=</span> <span class="n">_apply_tilt_to_fresnel_propagator_array</span><span class="p">(</span>
+            <span class="n">array</span><span class="p">,</span>
+            <span class="n">sampling</span><span class="o">=</span><span class="n">waves</span><span class="o">.</span><span class="n">_valid_sampling</span><span class="p">,</span>
+            <span class="n">thickness</span><span class="o">=</span><span class="n">thickness</span><span class="p">,</span>
+            <span class="n">tilt</span><span class="o">=</span><span class="n">waves</span><span class="o">.</span><span class="n">base_tilt</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">waves</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+
+    <span class="n">tilt_axes</span> <span class="o">=</span> <span class="n">_get_tilt_axes</span><span class="p">(</span><span class="n">waves</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">tilt_axes</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">array</span>
+
+    <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">waves</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="s2">"tilt"</span><span class="p">):</span>
+            <span class="n">tilt</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">axis</span><span class="o">.</span><span class="n">tilt</span><span class="p">)</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">_apply_tilt_to_fresnel_propagator_array</span><span class="p">(</span>
+                <span class="n">array</span><span class="p">,</span>
+                <span class="n">sampling</span><span class="o">=</span><span class="n">waves</span><span class="o">.</span><span class="n">_valid_sampling</span><span class="p">,</span>
+                <span class="n">tilt</span><span class="o">=</span><span class="n">tilt</span><span class="p">,</span>
+                <span class="n">thickness</span><span class="o">=</span><span class="n">thickness</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
+
+    <span class="k">return</span> <span class="n">array</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_translate_tilted_waves</span><span class="p">(</span><span class="n">waves</span><span class="p">:</span> <span class="n">Waves</span><span class="p">,</span> <span class="n">thickness</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Waves</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Translate the beams of tilted ``waves`` by ``tan(tilt) * thickness``, the</span>
+<span class="sd">    tilt of the paraxial propagator (orders 1 and 2), for algorithms that do not</span>
+<span class="sd">    apply it in a propagator. Untilted waves are returned as they are."""</span>
+    <span class="k">if</span> <span class="n">waves</span><span class="o">.</span><span class="n">base_tilt</span> <span class="o">==</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_get_tilt_axes</span><span class="p">(</span><span class="n">waves</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">waves</span>
+
+    <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">waves</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+    <span class="n">ones</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">waves</span><span class="o">.</span><span class="n">_valid_gpts</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="n">factor</span> <span class="o">=</span> <span class="n">_apply_tilt_of_waves</span><span class="p">(</span><span class="n">ones</span><span class="p">,</span> <span class="n">waves</span><span class="p">,</span> <span class="n">thickness</span><span class="p">)</span>
+    <span class="n">waves</span><span class="o">.</span><span class="n">_array</span> <span class="o">=</span> <span class="n">fft2_convolve</span><span class="p">(</span><span class="n">waves</span><span class="o">.</span><span class="n">_array</span><span class="p">,</span> <span class="n">factor</span><span class="p">,</span> <span class="n">overwrite_x</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">waves</span>
+
+
 <div class="viewcode-block" id="FresnelPropagator">
 <a class="viewcode-back" href="../../reference/api/_autosummary/abtem.multislice.FresnelPropagator.html#abtem.multislice.FresnelPropagator">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">FresnelPropagator</span><span class="p">:</span>
@@ -907,34 +956,7 @@
             <span class="n">get_array_module</span><span class="p">(</span><span class="n">waves</span><span class="o">.</span><span class="n">device</span><span class="p">),</span>
         <span class="p">)</span>
 
-        <span class="k">if</span> <span class="n">waves</span><span class="o">.</span><span class="n">base_tilt</span> <span class="o">!=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">):</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="n">_apply_tilt_to_fresnel_propagator_array</span><span class="p">(</span>
-                <span class="n">array</span><span class="p">,</span>
-                <span class="n">sampling</span><span class="o">=</span><span class="n">waves</span><span class="o">.</span><span class="n">_valid_sampling</span><span class="p">,</span>
-                <span class="n">thickness</span><span class="o">=</span><span class="n">thickness</span><span class="p">,</span>
-                <span class="n">tilt</span><span class="o">=</span><span class="n">waves</span><span class="o">.</span><span class="n">base_tilt</span><span class="p">,</span>
-            <span class="p">)</span>
-
-        <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">waves</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
-
-        <span class="n">tilt_axes</span> <span class="o">=</span> <span class="n">_get_tilt_axes</span><span class="p">(</span><span class="n">waves</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">tilt_axes</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">array</span>
-
-        <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">waves</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span><span class="p">):</span>
-            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="s2">"tilt"</span><span class="p">):</span>
-                <span class="n">tilt</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">axis</span><span class="o">.</span><span class="n">tilt</span><span class="p">)</span>
-                <span class="n">array</span> <span class="o">=</span> <span class="n">_apply_tilt_to_fresnel_propagator_array</span><span class="p">(</span>
-                    <span class="n">array</span><span class="p">,</span>
-                    <span class="n">sampling</span><span class="o">=</span><span class="n">waves</span><span class="o">.</span><span class="n">_valid_sampling</span><span class="p">,</span>
-                    <span class="n">tilt</span><span class="o">=</span><span class="n">tilt</span><span class="p">,</span>
-                    <span class="n">thickness</span><span class="o">=</span><span class="n">thickness</span><span class="p">,</span>
-                <span class="p">)</span>
-
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
-
-        <span class="k">return</span> <span class="n">array</span>
+        <span class="k">return</span> <span class="n">_apply_tilt_of_waves</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">waves</span><span class="p">,</span> <span class="n">thickness</span><span class="p">)</span>
 
 <div class="viewcode-block" id="FresnelPropagator.propagate">
 <a class="viewcode-back" href="../../reference/api/_autosummary/abtem.multislice.FresnelPropagator.html#abtem.multislice.FresnelPropagator.propagate">[docs]</a>
@@ -1375,7 +1397,7 @@
         <span class="n">laplace_operator</span> <span class="o">=</span> <span class="n">LaplaceOperator</span><span class="p">(</span><span class="n">algorithm</span><span class="o">.</span><span class="n">derivative_accuracy</span><span class="p">)</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">multislice_step</span><span class="p">(</span><span class="n">waves</span><span class="p">,</span> <span class="n">potential_slice</span><span class="p">,</span> <span class="n">next_slice</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">realspace_multislice_step</span><span class="p">(</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">realspace_multislice_step</span><span class="p">(</span>
                 <span class="n">waves</span><span class="p">,</span>
                 <span class="n">potential_slice</span><span class="o">=</span><span class="n">potential_slice</span><span class="p">,</span>
                 <span class="n">next_slice</span><span class="o">=</span><span class="n">next_slice</span><span class="p">,</span>
@@ -1384,6 +1406,13 @@
                 <span class="n">order</span><span class="o">=</span><span class="n">algorithm</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
                 <span class="n">fully_corrected</span><span class="o">=</span><span class="n">algorithm</span><span class="o">.</span><span class="n">expansion_scope</span> <span class="o">==</span> <span class="s2">"full"</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="c1"># the stencil knows nothing of the tilt of the beams, which the Fourier</span>
+            <span class="c1"># propagator applies as a translation</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+                <span class="n">_translate_tilted_waves</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">potential_slice</span><span class="o">.</span><span class="n">thickness</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">_translate_tilted_waves</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">potential_slice</span><span class="o">.</span><span class="n">thickness</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">result</span>
 
     <span class="p">(</span>
         <span class="n">extra_ensemble_axes_shape</span><span class="p">,</span>
@@ -1620,7 +1649,7 @@
         <span class="n">laplace_operator</span> <span class="o">=</span> <span class="n">LaplaceOperator</span><span class="p">(</span><span class="n">algorithm</span><span class="o">.</span><span class="n">derivative_accuracy</span><span class="p">)</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">multislice_step</span><span class="p">(</span><span class="n">waves</span><span class="p">,</span> <span class="n">potential_slice</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">realspace_multislice_step</span><span class="p">(</span>
+            <span class="n">waves</span> <span class="o">=</span> <span class="n">realspace_multislice_step</span><span class="p">(</span>
                 <span class="n">waves</span><span class="p">,</span>
                 <span class="n">potential_slice</span><span class="o">=</span><span class="n">potential_slice</span><span class="p">,</span>
                 <span class="n">next_slice</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
@@ -1629,6 +1658,7 @@
                 <span class="n">order</span><span class="o">=</span><span class="n">algorithm</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
                 <span class="n">fully_corrected</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="k">return</span> <span class="n">_translate_tilted_waves</span><span class="p">(</span><span class="n">waves</span><span class="p">,</span> <span class="n">potential_slice</span><span class="o">.</span><span class="n">thickness</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">detectors</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">detectors</span> <span class="o">=</span> <span class="p">[</span><span class="n">WavesDetector</span><span class="p">()]</span>
@@ -1741,19 +1771,30 @@
                 <span class="c1"># never off the slice (compare standard_multislice_and_detect</span>
                 <span class="c1"># at multislice.py:672), so sharing TransmissionFunction</span>
                 <span class="c1"># instances across slice indices is safe here.</span>
-                <span class="n">tx_dedup</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">TransmissionFunction</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="c1"># An id identifies an object only while the object lives: a</span>
+                <span class="c1"># generator that yields a new slice every time (a frozen-phonon</span>
+                <span class="c1"># mosaic, a Potential) frees each slice, and a later slice can</span>
+                <span class="c1"># get its id and with it the wrong transmission function. Each</span>
+                <span class="c1"># entry therefore keeps a weak reference to its slice and is used</span>
+                <span class="c1"># only while that slice is the one looked up. A weak reference,</span>
+                <span class="c1"># so that the cache holds no slice the generator has let go of.</span>
+                <span class="n">tx_dedup</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span>
+                    <span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">weakref</span><span class="o">.</span><span class="n">ref</span><span class="p">[</span><span class="n">PotentialArray</span><span class="p">],</span> <span class="n">TransmissionFunction</span><span class="p">]</span>
+                <span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
                 <span class="n">slice_cache</span> <span class="o">=</span> <span class="p">[]</span>
                 <span class="k">for</span> <span class="n">slice_obj</span> <span class="ow">in</span> <span class="n">potential_configuration</span><span class="o">.</span><span class="n">generate_slices</span><span class="p">():</span>
                     <span class="n">key</span> <span class="o">=</span> <span class="nb">id</span><span class="p">(</span><span class="n">slice_obj</span><span class="p">)</span>
-                    <span class="n">cached</span> <span class="o">=</span> <span class="n">tx_dedup</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-                    <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">entry</span> <span class="o">=</span> <span class="n">tx_dedup</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">entry</span><span class="p">[</span><span class="mi">0</span><span class="p">]()</span> <span class="ow">is</span> <span class="n">slice_obj</span><span class="p">:</span>
+                        <span class="n">cached</span> <span class="o">=</span> <span class="n">entry</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+                    <span class="k">else</span><span class="p">:</span>
                         <span class="n">cached</span> <span class="o">=</span> <span class="n">antialias_aperture</span><span class="o">.</span><span class="n">bandlimit</span><span class="p">(</span>
                             <span class="n">slice_obj</span><span class="o">.</span><span class="n">transmission_function</span><span class="p">(</span>
                                 <span class="n">energy</span><span class="o">=</span><span class="n">waves</span><span class="o">.</span><span class="n">_valid_energy</span>
                             <span class="p">),</span>
                             <span class="n">in_place</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                         <span class="p">)</span>
-                        <span class="n">tx_dedup</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">cached</span>
+                        <span class="n">tx_dedup</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">weakref</span><span class="o">.</span><span class="n">ref</span><span class="p">(</span><span class="n">slice_obj</span><span class="p">),</span> <span class="n">cached</span><span class="p">)</span>
                     <span class="n">slice_cache</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cached</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">slice_cache</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">potential_configuration</span><span class="o">.</span><span class="n">generate_slices</span><span class="p">())</span>
@@ -2203,7 +2244,7 @@
   <div class="footer-item">
     
 <div class="extra_footer">
-  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.11.</p>
+  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.12.</p>
 </div>
   </div>
   

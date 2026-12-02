@@ -18,6 +18,7 @@ OverlayImshowArtist
    
       ~OverlayImshowArtist.__init__
       ~OverlayImshowArtist.add_area_indicator
+      ~OverlayImshowArtist.drawn_values
       ~OverlayImshowArtist.get_power
       ~OverlayImshowArtist.get_value_limits
       ~OverlayImshowArtist.get_xlim

@@ -18,6 +18,7 @@ ScatterArtist
    
       ~ScatterArtist.__init__
       ~ScatterArtist.add_area_indicator
+      ~ScatterArtist.drawn_values
       ~ScatterArtist.get_offsets
       ~ScatterArtist.get_power
       ~ScatterArtist.get_scale

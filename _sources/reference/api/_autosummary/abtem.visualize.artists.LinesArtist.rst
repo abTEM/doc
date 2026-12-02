@@ -17,6 +17,7 @@ LinesArtist
    .. autosummary::
    
       ~LinesArtist.__init__
+      ~LinesArtist.drawn_values
       ~LinesArtist.get_logscale
       ~LinesArtist.get_power
       ~LinesArtist.get_value_limits

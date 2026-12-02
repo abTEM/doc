@@ -18,6 +18,7 @@ Artist2D
    
       ~Artist2D.__init__
       ~Artist2D.add_area_indicator
+      ~Artist2D.drawn_values
       ~Artist2D.get_power
       ~Artist2D.get_value_limits
       ~Artist2D.get_xlim

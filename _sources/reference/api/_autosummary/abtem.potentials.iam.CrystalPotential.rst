@@ -42,6 +42,7 @@ CrystalPotential
       ~CrystalPotential.base_axes_metadata
       ~CrystalPotential.base_shape
       ~CrystalPotential.box
+      ~CrystalPotential.correct_surfaces
       ~CrystalPotential.device
       ~CrystalPotential.ensemble_axes_metadata
       ~CrystalPotential.ensemble_mean

@@ -36,7 +36,7 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-thebe.css?v=4fa983c6" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
@@ -55,7 +55,7 @@
     <script>let toggleOpenOnPrint = 'true';</script>
     <script src="../../../_static/togglebutton.js?v=b8b12719"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
-    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script>const THEBE_JS_URL = "https://unpkg.com/thebe@0.8.2/lib/index.js"; const thebe_selector = ".thebe,.cell"; const thebe_selector_input = "pre"; const thebe_selector_output = ".output, .cell_output"</script>
     <script async="async" src="../../../_static/sphinx-thebe.js?v=c100c467"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
@@ -1346,7 +1346,7 @@ the <cite>x</cite> and <cite>y</cite> component.</p>
 Default is ‘1/Å’.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Union</span></code>[<a class="reference internal" href="abtem.measurements.Images.html#abtem.measurements.Images" title="abtem.measurements.Images"><code class="xref py py-class docutils literal notranslate"><span class="pre">Images</span></code></a>, <a class="reference internal" href="abtem.measurements.RealSpaceLineProfiles.html#abtem.measurements.RealSpaceLineProfiles" title="abtem.measurements.RealSpaceLineProfiles"><code class="xref py py-class docutils literal notranslate"><span class="pre">RealSpaceLineProfiles</span></code></a>]</span></p>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="abtem.measurements.Images.html#abtem.measurements.Images" title="abtem.measurements.Images"><code class="xref py py-class docutils literal notranslate"><span class="pre">Images</span></code></a> | <a class="reference internal" href="abtem.measurements.RealSpaceLineProfiles.html#abtem.measurements.RealSpaceLineProfiles" title="abtem.measurements.RealSpaceLineProfiles"><code class="xref py py-class docutils literal notranslate"><span class="pre">RealSpaceLineProfiles</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><ul class="simple">
@@ -1694,8 +1694,9 @@ one. Default is False.</p></li>
 indexed. Must be one of ASE <cite>Cell</cite> object, float (for a cubic unit cell) or
 three floats (for orthorhombic unit cells).</p></li>
 <li><p><strong>orientation_matrices</strong> (<em>np.ndarray</em><em>, </em><em>optional</em>) – Orientation matrices used for indexing the diffraction spots. The shape of
-the orientation matrices must be broadcastable with the ensemble shape of
-the diffraction patterns.</p></li>
+the orientation matrices, without the last two axes, must broadcast to the
+ensemble shape of the diffraction patterns: each axis has length 1 or the
+length of that ensemble axis. Each pattern is indexed with its own matrix.</p></li>
 <li><p><strong>sg_max</strong> (<em>float</em><em>, </em><em>optional</em>) – Maximum excitation error [1/Å] of the indexed diffraction spots.
 The default is estimated from the energy and <cite>g_max</cite>.</p></li>
 <li><p><strong>g_max</strong> (<em>float</em><em>, </em><em>optional</em>) – Maximum scattering vector [1/Å] of the indexed diffraction spots.
@@ -1769,7 +1770,11 @@ axes.</p>
 <dt class="sig sig-object py" id="abtem.measurements.DiffractionPatterns.interpolate">
 <span class="sig-name descname"><span class="pre">interpolate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sampling</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gpts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../_modules/abtem/measurements.html#DiffractionPatterns.interpolate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#abtem.measurements.DiffractionPatterns.interpolate" title="Link to this definition">#</a></dt>
 <dd><p>Interpolate diffraction pattern(s) producing equivalent pattern(s) with a
-different sampling.</p>
+different sampling. A sampling finer than that of the diffraction patterns, or
+more <cite>gpts</cite>, is accepted: the interpolation is bilinear and adds no angular
+resolution, and the new frequencies outside the range of the patterns’
+frequencies (a pixel or two at the ends of each axis) take the value of the
+nearest edge pixel, up to the renormalisation that keeps the sums.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1777,7 +1782,7 @@ different sampling.</p>
 If a single value, the same sampling is used for both axes. If ‘uniform’,
 the diffraction patterns are down-sampled along the axis with the smallest
 pixel size such that the sampling is uniform.</p></li>
-<li><p><strong>gpts</strong> (<em>tuple</em><em> of </em><em>int</em>) – Number of grid points of the diffraction patterns after interpolation in
+<li><p><strong>gpts</strong> (<em>int</em><em> or </em><em>tuple</em><em> of </em><em>int</em>) – Number of grid points of the diffraction patterns after interpolation in
 <cite>x</cite> and <cite>y</cite>.
 Do not use if ‘sampling’ is used.</p></li>
 </ul>
@@ -1964,6 +1969,10 @@ one. Default is False.</p></li>
 <dt class="sig sig-object py" id="abtem.measurements.DiffractionPatterns.no_base_chunks">
 <span class="sig-name descname"><span class="pre">no_base_chunks</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#abtem.measurements.DiffractionPatterns.no_base_chunks" title="Link to this definition">#</a></dt>
 <dd><p>Rechunk to remove chunks across the base dimensions.</p>
+<p>An array whose base dimensions are in one chunk is returned as it is.
+Otherwise dask chooses the chunks of the ensemble dimensions again, so that
+a block holds the whole base array of as many members as fit dask’s
+<cite>array.chunk-size</cite>.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -2062,6 +2071,9 @@ Default is (0.0, 0.0).</p></li>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="abtem.measurements.PolarMeasurements.html#abtem.measurements.PolarMeasurements" title="abtem.measurements.PolarMeasurements">PolarMeasurements</a></p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>TypeError</strong> – If the diffraction patterns are complex.</p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -2090,6 +2102,9 @@ the trailing partial step is dropped and the last bin ends at
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="abtem.measurements.PolarMeasurements.html#abtem.measurements.PolarMeasurements" title="abtem.measurements.PolarMeasurements">PolarMeasurements</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>TypeError</strong> – If the diffraction patterns are complex.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2176,7 +2191,8 @@ the relative difference.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="abtem.measurements.DiffractionPatterns.set_ensemble_axes_metadata">
 <span class="sig-name descname"><span class="pre">set_ensemble_axes_metadata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">axes_metadata</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">axis</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#abtem.measurements.DiffractionPatterns.set_ensemble_axes_metadata" title="Link to this definition">#</a></dt>
-<dd><p>Sets the axes metadata of an ensemble axis.</p>
+<dd><p>Sets the axes metadata of an ensemble axis. The axes metadata are left
+unchanged when the new axis is refused.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -2184,8 +2200,12 @@ the relative difference.</p></li>
 <li><p><strong>axis</strong> (<em>int</em>) – The axis to set.</p></li>
 </ul>
 </dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Self</span></code></span></p>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>RuntimeError</strong> – If the axis metadata does not fit the dimension, for example an ordinal
+    axis with a different number of values.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Self</span></code></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -2633,7 +2653,7 @@ overwrite=True will replace the existing data.</p></li>
   <div class="footer-item">
     
 <div class="extra_footer">
-  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.11.</p>
+  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.12.</p>
 </div>
   </div>
   

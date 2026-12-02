@@ -35,7 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-thebe.css?v=4fa983c6" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
@@ -54,7 +54,7 @@
     <script>let toggleOpenOnPrint = 'true';</script>
     <script src="../../../_static/togglebutton.js?v=b8b12719"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
-    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script>const THEBE_JS_URL = "https://unpkg.com/thebe@0.8.2/lib/index.js"; const thebe_selector = ".thebe,.cell"; const thebe_selector_input = "pre"; const thebe_selector_output = ".output, .cell_output"</script>
     <script async="async" src="../../../_static/sphinx-thebe.js?v=c100c467"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
@@ -725,13 +725,15 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextvars</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABCMeta</span><span class="p">,</span> <span class="n">abstractmethod</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span><span class="p">,</span> <span class="n">reduce</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">numbers</span><span class="w"> </span><span class="kn">import</span> <span class="n">Number</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">operator</span><span class="w"> </span><span class="kn">import</span> <span class="n">mul</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Type</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Type</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">dask</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">dask.array</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">da</span>
@@ -765,7 +767,13 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.energy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Accelerator</span><span class="p">,</span> <span class="n">HasAcceleratorMixin</span><span class="p">,</span> <span class="n">energy2sigma</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ensemble</span><span class="p">,</span> <span class="n">_wrap_with_array</span><span class="p">,</span> <span class="n">unpack_blockwise_args</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.grid</span><span class="w"> </span><span class="kn">import</span> <span class="n">Grid</span><span class="p">,</span> <span class="n">HasGrid2DMixin</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">CopyMixin</span><span class="p">,</span> <span class="n">EqualityMixin</span><span class="p">,</span> <span class="n">get_dtype</span><span class="p">,</span> <span class="n">itemset</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">CopyMixin</span><span class="p">,</span>
+    <span class="n">EqualityMixin</span><span class="p">,</span>
+    <span class="n">get_dtype</span><span class="p">,</span>
+    <span class="n">itemset</span><span class="p">,</span>
+    <span class="n">safe_ceiling_int</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.inelastic.phonons</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">AtomsEnsemble</span><span class="p">,</span>
     <span class="n">BaseFrozenPhonons</span><span class="p">,</span>
@@ -982,7 +990,8 @@
 <span class="sd">        -------</span>
 <span class="sd">        depth_profile : Images</span>
 <span class="sd">            2D image(s) with the remaining spatial axis horizontal and depth</span>
-<span class="sd">            (z) vertical. Any ensemble axes (e.g. frozen phonons) are preserved.</span>
+<span class="sd">            (z) vertical. Any ensemble axes (e.g. frozen phonons) are preserved; for a</span>
+<span class="sd">            magnetic field or a vector potential the components are an ensemble axis.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">build</span><span class="p">()</span><span class="o">.</span><span class="n">depth_profile</span><span class="p">(</span>
             <span class="n">projection_axis</span><span class="o">=</span><span class="n">projection_axis</span><span class="p">,</span>
@@ -1414,6 +1423,11 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_FieldBuilderFromAtoms</span><span class="p">(</span><span class="n">_FieldBuilder</span><span class="p">):</span>
+    <span class="c1"># _sliced_atoms is derived state: get_sliced_atoms() builds it lazily from the</span>
+    <span class="c1"># atoms, the slicing and the cell, which are compared already. Declared where</span>
+    <span class="c1"># it is created, so that Potential, MagneticField and VectorPotential inherit it.</span>
+    <span class="n">_eq_exclude</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_sliced_atoms"</span><span class="p">,)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">atoms</span><span class="p">:</span> <span class="n">Atoms</span> <span class="o">|</span> <span class="n">BaseFrozenPhonons</span><span class="p">,</span>
@@ -2142,7 +2156,8 @@
 <span class="sd">        -------</span>
 <span class="sd">        depth_profile : Images</span>
 <span class="sd">            2D image(s) with the remaining spatial axis horizontal and depth</span>
-<span class="sd">            (z) vertical.</span>
+<span class="sd">            (z) vertical. Any ensemble axes (e.g. frozen phonons) are preserved; for a</span>
+<span class="sd">            magnetic field or a vector potential the components are an ensemble axis.</span>
 <span class="sd">        """</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">copy</span>
 
@@ -2171,11 +2186,15 @@
 
         <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="n">sum_axis</span><span class="p">)</span>
 
+        <span class="c1"># the depth axis, the first base axis, goes last (the vector components of a</span>
+        <span class="c1"># magnetic field or vector potential, between the depth and the spatial axis,</span>
+        <span class="c1"># become ensemble axes of the profile)</span>
+        <span class="n">depth_axis</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_dims</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
         <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="s2">"rechunk"</span><span class="p">):</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="n">da</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">da</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">depth_axis</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">depth_axis</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
 
         <span class="n">n_z</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_slices</span>
         <span class="n">z_extent</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">thickness</span>
@@ -2186,7 +2205,9 @@
         <span class="k">return</span> <span class="n">Images</span><span class="p">(</span>
             <span class="n">array</span><span class="p">,</span>
             <span class="n">sampling</span><span class="o">=</span><span class="p">(</span><span class="n">spatial_sampling</span><span class="p">,</span> <span class="n">z_sampling</span><span class="p">),</span>
-            <span class="n">ensemble_axes_metadata</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span><span class="p">,</span>
+            <span class="n">ensemble_axes_metadata</span><span class="o">=</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_axes_metadata</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>
+            <span class="p">),</span>
             <span class="n">metadata</span><span class="o">=</span><span class="n">metadata</span><span class="p">,</span>
         <span class="p">)</span></div>
 
@@ -2473,6 +2494,112 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_has_finite_projection</span><span class="p">(</span><span class="n">unit</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether `unit` is a periodic IAM potential with a finite projection, the only</span>
+<span class="sd">    kind whose slices near a surface depend on the atoms beyond it and can be</span>
+<span class="sd">    recalculated without them."""</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="n">Potential</span><span class="p">)</span> <span class="ow">and</span> <span class="n">unit</span><span class="o">.</span><span class="n">integrator</span><span class="o">.</span><span class="n">finite</span> <span class="ow">and</span> <span class="n">unit</span><span class="o">.</span><span class="n">periodic</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_SurfaceUnits</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""How many units of a crystal have slices that depend on its surfaces."""</span>
+
+    <span class="c1"># The units, from each surface, within the integration cutoff of it.</span>
+    <span class="n">surface</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="c1"># The units of the stack the surface slices are calculated in: the surface units</span>
+    <span class="c1"># and their neighbours within the cutoff.</span>
+    <span class="n">stack</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="c1"># The units of vacuum that hold the potential of the atoms of the stack beyond it.</span>
+    <span class="n">vacuum</span><span class="p">:</span> <span class="nb">int</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_surface_units</span><span class="p">(</span>
+    <span class="n">unit</span><span class="p">,</span> <span class="n">correct_surfaces</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">repetitions_z</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_SurfaceUnits</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The units of a crystal of `unit` whose slices are calculated with its</span>
+<span class="sd">    surfaces, or None when they need not be: when the surfaces are not corrected, for</span>
+<span class="sd">    a unit that is not a periodic IAM potential, and for one with an infinite</span>
+<span class="sd">    projection (an atom is in one slice)."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">correct_surfaces</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_has_finite_projection</span><span class="p">(</span><span class="n">unit</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">reach</span> <span class="o">=</span> <span class="n">safe_ceiling_int</span><span class="p">(</span><span class="n">unit</span><span class="o">.</span><span class="n">_margins</span><span class="p">()[</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">unit</span><span class="o">.</span><span class="n">box</span><span class="p">[</span><span class="mi">2</span><span class="p">]))</span>
+    <span class="k">if</span> <span class="n">reach</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="c1"># nothing reaches across a surface</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">_SurfaceUnits</span><span class="p">(</span>
+        <span class="n">surface</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="n">reach</span><span class="p">,</span> <span class="n">repetitions_z</span><span class="p">),</span>
+        <span class="n">stack</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">reach</span><span class="p">,</span> <span class="n">repetitions_z</span><span class="p">),</span>
+        <span class="n">vacuum</span><span class="o">=</span><span class="n">reach</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="c1"># The distance from the entrance or exit plane of a crystal, in Å, within which the</span>
+<span class="c1"># potential of an atom is not corrected well by `correct_surfaces`.</span>
+<span class="n">_SURFACE_ATOM_WARNING_DISTANCE</span> <span class="o">=</span> <span class="mf">0.3</span>
+
+<span class="c1"># Set while a crystal is rebuilt from an existing one (a lazy block): the atoms of</span>
+<span class="c1"># its unit near the entrance or exit plane were reported when the user made it.</span>
+<span class="n">_surface_atom_warning_suppressed</span> <span class="o">=</span> <span class="n">contextvars</span><span class="o">.</span><span class="n">ContextVar</span><span class="p">(</span>
+    <span class="s2">"abtem_surface_atom_warning_suppressed"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">False</span>
+<span class="p">)</span>
+
+
+<span class="nd">@contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_surface_atom_warning_silenced</span><span class="p">():</span>
+    <span class="n">token</span> <span class="o">=</span> <span class="n">_surface_atom_warning_suppressed</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">yield</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">_surface_atom_warning_suppressed</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_if_atoms_near_surfaces</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="n">repetitions_z</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Warn about the atoms of `unit` within `_SURFACE_ATOM_WARNING_DISTANCE` of the</span>
+<span class="sd">    entrance or exit plane of a crystal that corrects its surfaces.</span>
+
+<span class="sd">    The potential that falls beyond a surface is added to the slice next to it, at</span>
+<span class="sd">    the depth of that slice rather than its own. For an atom on the plane that is</span>
+<span class="sd">    half of its potential, which doubles the potential of the slice at its column,</span>
+<span class="sd">    and a focused probe scatters from it much more than from the atom in a slab."""</span>
+    <span class="k">if</span> <span class="n">_surface_units</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="n">repetitions_z</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span>
+
+    <span class="n">atoms</span> <span class="o">=</span> <span class="n">unit</span><span class="o">.</span><span class="n">get_transformed_atoms</span><span class="p">()</span>
+    <span class="n">height</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">atoms</span><span class="o">.</span><span class="n">cell</span><span class="p">)[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
+    <span class="n">heights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mod</span><span class="p">(</span><span class="n">atoms</span><span class="o">.</span><span class="n">positions</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">height</span><span class="p">)</span>
+    <span class="n">distances</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">heights</span><span class="p">,</span> <span class="n">height</span> <span class="o">-</span> <span class="n">heights</span><span class="p">)</span>
+    <span class="n">near</span> <span class="o">=</span> <span class="n">distances</span> <span class="o">&lt;</span> <span class="n">_SURFACE_ATOM_WARNING_DISTANCE</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">near</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="k">return</span>
+
+    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">near</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span><span class="si">}</span><span class="s2"> atom(s) of the potential unit are within "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_SURFACE_ATOM_WARNING_DISTANCE</span><span class="si">}</span><span class="s2"> Å of its entrance or exit plane (the "</span>
+        <span class="sa">f</span><span class="s2">"nearest </span><span class="si">{</span><span class="n">distances</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.2g</span><span class="si">}</span><span class="s2"> Å away), where correct_surfaces, which is "</span>
+        <span class="s2">"the default for a finite projection, overestimates their scattering: for "</span>
+        <span class="s2">"a focused probe the intensity at the columns of atoms on the plane can be "</span>
+        <span class="s2">"off by 10 </span><span class="si">% o</span><span class="s2">r more. Center the atoms in the cell, e.g. with "</span>
+        <span class="s2">"`atoms.center(axis=2)`, to move them away from the plane."</span><span class="p">,</span>
+        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unit_configurations</span><span class="p">(</span><span class="n">unit</span><span class="p">:</span> <span class="n">Potential</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Atoms</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The atoms of every configuration of the periodic potential `unit` as it slices</span>
+<span class="sd">    them: transformed to its box, displaced by its frozen phonons and wrapped into the</span>
+<span class="sd">    box, in the order of its ensemble."""</span>
+    <span class="k">if</span> <span class="n">unit</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">:</span>
+        <span class="n">members</span> <span class="o">=</span> <span class="p">[</span><span class="n">member</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">unit</span><span class="o">.</span><span class="n">generate_blocks</span><span class="p">(</span><span class="mi">1</span><span class="p">)]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">members</span> <span class="o">=</span> <span class="p">[</span><span class="n">unit</span><span class="p">]</span>
+
+    <span class="n">configurations</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">members</span><span class="p">:</span>
+        <span class="n">atoms</span> <span class="o">=</span> <span class="n">member</span><span class="o">.</span><span class="n">frozen_phonons</span><span class="o">.</span><span class="n">randomize</span><span class="p">(</span><span class="n">member</span><span class="o">.</span><span class="n">_transform_atoms</span><span class="p">()[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">configurations</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_wrap_and_snap_atoms</span><span class="p">(</span><span class="n">atoms</span><span class="o">.</span><span class="n">copy</span><span class="p">()))</span>
+    <span class="k">return</span> <span class="n">configurations</span>
+
+
 <div class="viewcode-block" id="CrystalPotential">
 <a class="viewcode-back" href="../../../reference/api/_autosummary/abtem.potentials.iam.CrystalPotential.html#abtem.potentials.iam.CrystalPotential">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">CrystalPotential</span><span class="p">(</span><span class="n">_PotentialBuilder</span><span class="p">):</span>
@@ -2515,11 +2642,73 @@
 <span class="sd">        a measurement will be collected every `exit_planes` number of slices.</span>
 <span class="sd">    seeds: int or sequence of int</span>
 <span class="sd">        Seed for the random number generator (RNG), or one seed for each RNG in the</span>
-<span class="sd">        frozen phonon ensemble.</span>
+<span class="sd">        frozen phonon ensemble. Without `seeds` (and `num_frozen_phonons`), the</span>
+<span class="sd">        crystal is drawn from a root seed fixed when it is created, so that every</span>
+<span class="sd">        part of a simulation sees the same crystal: the seeds of the unit's</span>
+<span class="sd">        `FrozenPhonons` determine it, and a unit with several configurations but</span>
+<span class="sd">        no `FrozenPhonons` (a built potential ensemble, a list of GPAW</span>
+<span class="sd">        calculators) gets a random one. Two crystals made from one `FrozenPhonons`</span>
+<span class="sd">        unit are therefore the same crystal; pass `seeds` for independent ones.</span>
 <span class="sd">    ensemble_mean : bool, optional</span>
 <span class="sd">        If True (default), the mean over the frozen-phonon ensemble is calculated.</span>
 <span class="sd">        If False, the individual configurations are returned.</span>
+<span class="sd">    correct_surfaces : bool, optional</span>
+<span class="sd">        Whether to calculate the slices at the surfaces of the crystal as they are in</span>
+<span class="sd">        a slab, for a unit that is a periodic :class:`.Potential` with a finite</span>
+<span class="sd">        projection (it has no effect on any other unit). The default is False, as in</span>
+<span class="sd">        abTEM 1.0.11; it becomes True in abTEM 1.1.</span>
+
+<span class="sd">        The slices of a finite projection hold the potential of the atoms within the</span>
+<span class="sd">        integration cutoff of them. In a periodic stack of the unit, the first and last</span>
+<span class="sd">        slices include the periodic images of the unit beyond the surfaces, atoms that</span>
+<span class="sd">        a slab does not have, and miss the tails of the potential of the surface atoms</span>
+<span class="sd">        beyond them. With `correct_surfaces`, the slices within the cutoff of a surface</span>
+<span class="sd">        are calculated without the images, and the tails beyond the surface are added</span>
+<span class="sd">        to the slice next to it, so that the projected potential of the slab is</span>
+<span class="sd">        conserved. The crystal itself is unchanged: it has the same slices, `box`,</span>
+<span class="sd">        `thickness` and `exit_planes` as without.</span>
+
+<span class="sd">        The tails are at the depth of the outermost slice, not at their own, so the</span>
+<span class="sd">        exit wave is not that of a slab with vacuum. The error falls with thinner</span>
+<span class="sd">        slices and with the distance of the atoms from the entrance and exit plane of</span>
+<span class="sd">        the unit. For Si at 100 kV the diffraction intensity of a plane wave is closer</span>
+<span class="sd">        to the slab's than that of the periodic stack by a factor 2.9 for atoms on the</span>
+<span class="sd">        plane and 7 at 0.3 Å from it on four slices per unit (5.6 and 14 on eight). The</span>
+<span class="sd">        ADF (50-100 mrad, a 20 mrad probe focused on the entrance) at the column of the</span>
+<span class="sd">        atoms nearest the plane is within 0.4 % of the slab's from 0.3 Å on, against 3-4</span>
+<span class="sd">        % for the periodic stack. For atoms on the plane the potential beyond it is</span>
+<span class="sd">        half of their own, and it is added at the focus of the probe: the ADF at their</span>
+<span class="sd">        columns is too high by 12 % for Si on four slices per unit (5 % on eight), and</span>
+<span class="sd">        by 10 % and 38 % for Au on quarter-lattice and half-lattice slices, whereas the</span>
+<span class="sd">        periodic stack is 28-37 % too low for Si (and right for Au on half-lattice</span>
+<span class="sd">        slices only by cancellation). A warning is given for atoms within 0.3 Å of the</span>
+<span class="sd">        plane, and suggests centering them in the cell, with ``atoms.center(axis=2)``.</span>
+
+<span class="sd">        A `CrystalPotential` that stacks a unit along z cannot have a unit that</span>
+<span class="sd">        corrects its surfaces, at any depth of nested crystals, since every junction</span>
+<span class="sd">        would have the surfaces of a slab. A built crystal (a `PotentialArray` from</span>
+<span class="sd">        `build()`) is such a slab and carries no flag to check, so it must not be</span>
+<span class="sd">        stacked along z either.</span>
+
+<span class="sd">        The potential of ``1 + min(repetitions[2], 2 * ceil(cutoff / unit height))``</span>
+<span class="sd">        units is held per configuration of the unit, for the calculation of which</span>
+<span class="sd">        about ``4 * ceil(cutoff / unit height)`` units are needed, once per pool. An</span>
+<span class="sd">        infinite projection assigns each atom to one slice, so it has no surface to</span>
+<span class="sd">        correct. The potential of a unit that is not a periodic `Potential` (a</span>
+<span class="sd">        precomputed `PotentialArray`, `GPAWPotential`, a non-periodic `Potential`) is</span>
+<span class="sd">        not recalculated, and its surface slices are left as they are.</span>
 <span class="sd">    """</span>
+
+    <span class="c1"># A crystal pickled before `correct_surfaces` loads without it.</span>
+    <span class="n">_correct_surfaces</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="c1"># Appended to a FrozenPhonons unit's seeds to make the root seed of a</span>
+    <span class="c1"># crystal (see _root_seed_of): "CRYS" in ASCII.</span>
+    <span class="n">_root_seed_tag</span> <span class="o">=</span> <span class="mh">0x43525953</span>
+
+    <span class="c1"># the derived state of get_sliced_atoms(), as in _FieldBuilderFromAtoms, which this</span>
+    <span class="c1"># class does not inherit from</span>
+    <span class="n">_eq_exclude</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_sliced_atoms"</span><span class="p">,)</span>
 
 <div class="viewcode-block" id="CrystalPotential.__init__">
 <a class="viewcode-back" href="../../../reference/api/_autosummary/abtem.potentials.iam.CrystalPotential.html#abtem.potentials.iam.CrystalPotential.__init__">[docs]</a>
@@ -2531,8 +2720,15 @@
         <span class="n">exit_planes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">seeds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">ensemble_mean</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">correct_surfaces</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">_root_seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
+        <span class="c1"># _root_seed is given when a crystal is rebuilt, e.g. for a lazy block</span>
+        <span class="n">root_seed</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">num_frozen_phonons</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">seeds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">root_seed</span> <span class="o">=</span> <span class="n">_root_seed</span>
+            <span class="k">if</span> <span class="n">root_seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">root_seed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_root_seed_of</span><span class="p">(</span><span class="n">potential_unit</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_seeds</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">num_frozen_phonons</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">seeds</span><span class="p">:</span>
@@ -2583,12 +2779,55 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_potential_unit</span> <span class="o">=</span> <span class="n">potential_unit</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_repetitions</span> <span class="o">=</span> <span class="n">repetitions</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ensemble_mean</span> <span class="o">=</span> <span class="n">ensemble_mean</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_sliced_atoms</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">BaseSlicedAtoms</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_correct_surfaces</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">correct_surfaces</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_correct_surfaces</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_surface_atom_warning_suppressed</span><span class="o">.</span><span class="n">get</span><span class="p">():</span>
+            <span class="n">_warn_if_atoms_near_surfaces</span><span class="p">(</span><span class="n">potential_unit</span><span class="p">,</span> <span class="n">repetitions</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">repetitions</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="c1"># a crystal anywhere down the chain of units</span>
+            <span class="n">unit</span> <span class="o">=</span> <span class="n">potential_unit</span>
+            <span class="k">while</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="n">CrystalPotential</span><span class="p">):</span>
+                <span class="k">if</span> <span class="p">(</span>
+                    <span class="n">_surface_units</span><span class="p">(</span>
+                        <span class="n">unit</span><span class="o">.</span><span class="n">potential_unit</span><span class="p">,</span> <span class="n">unit</span><span class="o">.</span><span class="n">correct_surfaces</span><span class="p">,</span> <span class="n">unit</span><span class="o">.</span><span class="n">repetitions</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+                    <span class="p">)</span>
+                    <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="s2">"A CrystalPotential stacked along z from a CrystalPotential "</span>
+                        <span class="s2">"that corrects its surfaces would have the surfaces of a "</span>
+                        <span class="s2">"slab at every junction between its repetitions. Pass "</span>
+                        <span class="s2">"correct_surfaces=False to the crystal that corrects them."</span>
+                    <span class="p">)</span>
+                <span class="n">unit</span> <span class="o">=</span> <span class="n">unit</span><span class="o">.</span><span class="n">potential_unit</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_sliced_atoms</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">BaseSlicedAtoms</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_root_seed</span> <span class="o">=</span> <span class="n">root_seed</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__setstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">state</span><span class="p">):</span>
+        <span class="c1"># A crystal pickled without a root seed gets that of a fresh crystal of</span>
+        <span class="c1"># its unit, or none when it has member seeds.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"_root_seed"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">state</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_root_seed</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="kc">None</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_seeds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_root_seed_of</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_potential_unit</span><span class="p">)</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__eq__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
+        <span class="c1"># The root seed is an identity, compared exactly: the generic equality</span>
+        <span class="c1"># compares numbers to a relative tolerance, under which two different</span>
+        <span class="c1"># 128-bit roots can compare equal.</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__eq__</span><span class="p">(</span><span class="n">other</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_root_seed</span> <span class="o">==</span> <span class="n">other</span><span class="o">.</span><span class="n">_root_seed</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ensemble_mean</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ensemble_mean</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">correct_surfaces</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether the slices at the surfaces are calculated as in a slab."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_correct_surfaces</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">ensemble_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
@@ -2776,12 +3015,14 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">num_frozen_phonons</span> <span class="o">=</span> <span class="kc">None</span>
 
-        <span class="n">new</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span>
-            <span class="n">potential_unit</span><span class="o">=</span><span class="n">potential</span><span class="p">,</span>
-            <span class="n">seeds</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
-            <span class="n">num_frozen_phonons</span><span class="o">=</span><span class="n">num_frozen_phonons</span><span class="p">,</span>
-            <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="c1"># the atoms near a surface were reported where the crystal was made</span>
+        <span class="k">with</span> <span class="n">_surface_atom_warning_silenced</span><span class="p">():</span>
+            <span class="n">new</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span>
+                <span class="n">potential_unit</span><span class="o">=</span><span class="n">potential</span><span class="p">,</span>
+                <span class="n">seeds</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
+                <span class="n">num_frozen_phonons</span><span class="o">=</span><span class="n">num_frozen_phonons</span><span class="p">,</span>
+                <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="n">_wrap_with_array</span><span class="p">(</span><span class="n">new</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_from_partitioned_args</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -2843,6 +3084,145 @@
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_n_lateral_tiles</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">repetitions</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">repetitions</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_root_seed_of</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">potential_unit</span><span class="p">:</span> <span class="n">BasePotential</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The entropy of the ``np.random.SeedSequence`` that draws the mosaic</span>
+<span class="sd">        of a crystal without ``seeds``.</span>
+
+<span class="sd">        It is fixed when the crystal is created, so that every</span>
+<span class="sd">        ``generate_slices`` call of one crystal (every lazy block, plane-wave</span>
+<span class="sd">        batch and potential chunk of a simulation) draws the same crystal. For a</span>
+<span class="sd">        ``FrozenPhonons`` unit it is all of the unit's seeds followed by a tag,</span>
+<span class="sd">        so a seeded ``FrozenPhonons`` makes the crystal reproducible, and its</span>
+<span class="sd">        stream is independent of the ``default_rng(seed)`` streams</span>
+<span class="sd">        ``FrozenPhonons`` draws its configurations from. Any other unit with more</span>
+<span class="sd">        than one configuration gets fresh entropy. A unit with one configuration</span>
+<span class="sd">        draws no mosaic and gets none.</span>
+<span class="sd">        """</span>
+        <span class="n">fp</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">potential_unit</span><span class="p">,</span> <span class="s2">"frozen_phonons"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fp</span><span class="p">,</span> <span class="n">FrozenPhonons</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span> <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="n">fp</span><span class="o">.</span><span class="n">seed</span><span class="p">),</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_root_seed_tag</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">potential_unit</span><span class="o">.</span><span class="n">num_configurations</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">SeedSequence</span><span class="p">()</span><span class="o">.</span><span class="n">entropy</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_surface_repetitions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""What a pool needs to know of the surfaces of this crystal: its number of</span>
+<span class="sd">        z-repetitions when they are corrected, otherwise None."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">repetitions</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_correct_surfaces</span> <span class="k">else</span> <span class="kc">None</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_build_pool_array</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">pool_unit</span><span class="p">:</span> <span class="n">BasePotential</span><span class="p">,</span> <span class="n">surface_repetitions</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PotentialArray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Build the pool of configurations the slices of a crystal are drawn from.</span>
+
+<span class="sd">        The pool holds the slices of the unit. For a crystal with corrected surfaces</span>
+<span class="sd">        (`surface_repetitions` is its number of z-repetitions), the slices of a</span>
+<span class="sd">        stack of units follow them along the slice axis, calculated as in a slab: the</span>
+<span class="sd">        atoms of the stack alone, and the potential that falls beyond its ends added</span>
+<span class="sd">        to the slices next to them. A crystal takes the slices within the cutoff of</span>
+<span class="sd">        its surfaces from the stack (see `_pool_indices`), and the others from the</span>
+<span class="sd">        unit.</span>
+<span class="sd">        """</span>
+        <span class="n">potentials</span> <span class="o">=</span> <span class="n">pool_unit</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">surface_repetitions</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">potentials</span>
+        <span class="n">units</span> <span class="o">=</span> <span class="n">_surface_units</span><span class="p">(</span><span class="n">pool_unit</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="n">surface_repetitions</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">units</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">potentials</span>
+
+        <span class="n">stack</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_build_surface_stack</span><span class="p">(</span>
+            <span class="n">pool_unit</span><span class="p">,</span> <span class="n">_unit_configurations</span><span class="p">(</span><span class="n">pool_unit</span><span class="p">),</span> <span class="n">units</span>
+        <span class="p">)</span>
+
+        <span class="n">array</span> <span class="o">=</span> <span class="n">potentials</span><span class="o">.</span><span class="n">array</span>
+        <span class="n">single</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">3</span>
+        <span class="k">if</span> <span class="n">single</span><span class="p">:</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="p">[</span><span class="kc">None</span><span class="p">]</span>
+        <span class="n">array</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">pool_unit</span><span class="o">.</span><span class="n">device</span><span class="p">)</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">array</span><span class="p">,</span> <span class="n">stack</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">potentials</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span>
+            <span class="n">array</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">single</span> <span class="k">else</span> <span class="n">array</span><span class="p">,</span>
+            <span class="n">slice_thickness</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">pool_unit</span><span class="o">.</span><span class="n">slice_thickness</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">units</span><span class="o">.</span><span class="n">stack</span><span class="p">),</span>
+            <span class="n">extent</span><span class="o">=</span><span class="n">potentials</span><span class="o">.</span><span class="n">extent</span><span class="p">,</span>
+            <span class="n">ensemble_axes_metadata</span><span class="o">=</span><span class="n">potentials</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_build_surface_stack</span><span class="p">(</span>
+        <span class="n">pool_unit</span><span class="p">:</span> <span class="n">Potential</span><span class="p">,</span>
+        <span class="n">configurations</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Atoms</span><span class="p">],</span>
+        <span class="n">units</span><span class="p">:</span> <span class="n">_SurfaceUnits</span><span class="p">,</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The slices of a stack of `units.stack` copies of each configuration of the</span>
+<span class="sd">        unit, with the configuration axis first.</span>
+
+<span class="sd">        The stack is between layers of vacuum, `units.vacuum` units thick, that hold the</span>
+<span class="sd">        potential of its atoms beyond it, and keep its periodic images out of reach.</span>
+<span class="sd">        What falls in them is added to the slice of the stack next to them, which is</span>
+<span class="sd">        where a slab without the vacuum would put it.</span>
+<span class="sd">        """</span>
+        <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">pool_unit</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+        <span class="n">unit_slice_thickness</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">pool_unit</span><span class="o">.</span><span class="n">slice_thickness</span><span class="p">)</span>
+        <span class="n">n_unit</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">unit_slice_thickness</span><span class="p">)</span>
+        <span class="n">n_vacuum</span> <span class="o">=</span> <span class="n">n_unit</span> <span class="o">*</span> <span class="n">units</span><span class="o">.</span><span class="n">vacuum</span>
+        <span class="n">slice_thickness</span> <span class="o">=</span> <span class="n">unit_slice_thickness</span> <span class="o">*</span> <span class="p">(</span><span class="n">units</span><span class="o">.</span><span class="n">stack</span> <span class="o">+</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">units</span><span class="o">.</span><span class="n">vacuum</span><span class="p">)</span>
+
+        <span class="n">box</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pool_unit</span><span class="o">.</span><span class="n">box</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">height</span> <span class="o">=</span> <span class="n">box</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">units</span><span class="o">.</span><span class="n">vacuum</span>
+
+        <span class="n">stacks</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">configuration</span> <span class="ow">in</span> <span class="n">configurations</span><span class="p">:</span>
+            <span class="n">atoms</span> <span class="o">=</span> <span class="n">configuration</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">units</span><span class="o">.</span><span class="n">stack</span><span class="p">)</span>
+            <span class="n">atoms</span><span class="o">.</span><span class="n">positions</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">+=</span> <span class="n">height</span>
+            <span class="n">atoms</span><span class="o">.</span><span class="n">set_cell</span><span class="p">([</span><span class="n">box</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">box</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="nb">sum</span><span class="p">(</span><span class="n">slice_thickness</span><span class="p">)],</span> <span class="n">scale_atoms</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">atoms</span><span class="o">.</span><span class="n">pbc</span> <span class="o">=</span> <span class="kc">True</span>
+
+            <span class="n">potential</span> <span class="o">=</span> <span class="n">Potential</span><span class="p">(</span>
+                <span class="n">atoms</span><span class="p">,</span>
+                <span class="n">gpts</span><span class="o">=</span><span class="n">pool_unit</span><span class="o">.</span><span class="n">_valid_gpts</span><span class="p">,</span>
+                <span class="n">slice_thickness</span><span class="o">=</span><span class="n">slice_thickness</span><span class="p">,</span>
+                <span class="n">integrator</span><span class="o">=</span><span class="n">pool_unit</span><span class="o">.</span><span class="n">integrator</span><span class="p">,</span>
+                <span class="n">device</span><span class="o">=</span><span class="n">pool_unit</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">potential</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">array</span>
+            <span class="n">stack</span> <span class="o">=</span> <span class="n">array</span><span class="p">[</span><span class="n">n_vacuum</span> <span class="p">:</span> <span class="n">n_vacuum</span> <span class="o">+</span> <span class="n">n_unit</span> <span class="o">*</span> <span class="n">units</span><span class="o">.</span><span class="n">stack</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">stack</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+=</span> <span class="n">array</span><span class="p">[:</span><span class="n">n_vacuum</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">stack</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="n">array</span><span class="p">[</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">n_vacuum</span> <span class="p">:]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">stacks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">stack</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">xp</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">stacks</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pool_indices</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The slice of the pool (see `_build_pool_array`) of every slice of the</span>
+<span class="sd">        crystal."""</span>
+        <span class="n">n_unit</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">potential_unit</span><span class="p">)</span>
+        <span class="n">n_repetitions</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">repetitions</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_unit</span><span class="p">),</span> <span class="n">n_repetitions</span><span class="p">)</span>
+
+        <span class="n">units</span> <span class="o">=</span> <span class="n">_surface_units</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">potential_unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_correct_surfaces</span><span class="p">,</span> <span class="n">n_repetitions</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">units</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">indices</span>
+
+        <span class="n">crystal</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_unit</span> <span class="o">*</span> <span class="n">n_repetitions</span><span class="p">)</span>
+        <span class="n">repetition</span> <span class="o">=</span> <span class="n">crystal</span> <span class="o">//</span> <span class="n">n_unit</span>
+        <span class="c1"># The stack follows the unit in the pool; its first units are the entrance</span>
+        <span class="c1"># surface, and its last the exit surface.</span>
+        <span class="n">exit_surface</span> <span class="o">=</span> <span class="n">repetition</span> <span class="o">&gt;=</span> <span class="n">n_repetitions</span> <span class="o">-</span> <span class="n">units</span><span class="o">.</span><span class="n">surface</span>
+        <span class="n">indices</span><span class="p">[</span><span class="n">exit_surface</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">n_unit</span> <span class="o">+</span> <span class="n">crystal</span><span class="p">[</span><span class="n">exit_surface</span><span class="p">]</span> <span class="o">-</span> <span class="p">(</span><span class="n">n_repetitions</span> <span class="o">-</span> <span class="n">units</span><span class="o">.</span><span class="n">stack</span><span class="p">)</span> <span class="o">*</span> <span class="n">n_unit</span>
+        <span class="p">)</span>
+        <span class="n">entrance_surface</span> <span class="o">=</span> <span class="n">repetition</span> <span class="o">&lt;</span> <span class="n">units</span><span class="o">.</span><span class="n">surface</span>
+        <span class="n">indices</span><span class="p">[</span><span class="n">entrance_surface</span><span class="p">]</span> <span class="o">=</span> <span class="n">n_unit</span> <span class="o">+</span> <span class="n">crystal</span><span class="p">[</span><span class="n">entrance_surface</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">indices</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_pool_unit_for_member</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">member_seed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">BasePotential</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Return the unit potential to draw pool configurations from for one</span>
@@ -2944,7 +3324,7 @@
         <span class="n">member_seed</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
         <span class="n">pool_unit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pool_unit_for_member</span><span class="p">(</span><span class="n">member_seed</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pool_unit</span><span class="p">,</span> <span class="n">PotentialArray</span><span class="p">):</span>
-            <span class="n">potentials</span> <span class="o">=</span> <span class="n">pool_unit</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">potentials</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_pool_array</span><span class="p">(</span><span class="n">pool_unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_repetitions</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">potentials</span> <span class="o">=</span> <span class="n">pool_unit</span>
 
@@ -2965,7 +3345,10 @@
                 <span class="o">**</span><span class="n">potentials</span><span class="o">.</span><span class="n">_copy_kwargs</span><span class="p">(</span><span class="n">exclude</span><span class="o">=</span><span class="p">(</span><span class="s2">"array"</span><span class="p">,)),</span>
             <span class="p">)</span>
 
-        <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">member_seed</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">member_seed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">SeedSequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_root_seed</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">member_seed</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">last_slice</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">last_slice</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
@@ -2974,6 +3357,9 @@
         <span class="n">cum_thickness</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">slice_thickness</span><span class="p">)</span>
         <span class="n">unit_slices</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">potential_unit</span><span class="p">)</span>
         <span class="n">global_idx</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># global slice counter across all z-repetitions</span>
+        <span class="c1"># The slice of the pool every slice of the crystal is drawn from: its unit's,</span>
+        <span class="c1"># or, with corrected surfaces, one of the surface stack that follows them.</span>
+        <span class="n">pool_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pool_indices</span><span class="p">()</span>
 
         <span class="c1"># Lazy cache of tiled unit slices, keyed by (config_idx, slice_idx).</span>
         <span class="c1"># Without it each (z-rep, unit-slice) pair re-tiles the same array via</span>
@@ -3000,6 +3386,16 @@
             <span class="n">cached</span> <span class="o">=</span> <span class="n">tiled_cache</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">cached</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">cached</span>
+            <span class="k">if</span> <span class="n">j</span> <span class="o">&gt;=</span> <span class="n">unit_slices</span><span class="p">:</span>
+                <span class="c1"># a slice of the surface stack: the unit generator below only</span>
+                <span class="c1"># runs in order over the slices of the unit</span>
+                <span class="n">slic</span> <span class="o">=</span> <span class="n">potentials</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span>
+                    <span class="n">xp</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">_pool_array</span><span class="p">[</span><span class="n">config_idx</span><span class="p">,</span> <span class="n">j</span><span class="p">],</span> <span class="n">tile_xy</span><span class="p">)[</span><span class="kc">None</span><span class="p">],</span>
+                    <span class="n">potentials</span><span class="o">.</span><span class="n">slice_thickness</span><span class="p">[</span><span class="n">j</span> <span class="p">:</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
+                    <span class="n">extent</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">extent</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">tiled_cache</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">slic</span>
+                <span class="k">return</span> <span class="n">slic</span>
             <span class="n">gen</span> <span class="o">=</span> <span class="n">unit_generators</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">config_idx</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">gen</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">gen</span> <span class="o">=</span> <span class="n">potentials</span><span class="p">[</span><span class="n">config_idx</span><span class="p">]</span><span class="o">.</span><span class="n">generate_slices</span><span class="p">()</span>
@@ -3102,11 +3498,13 @@
                 <span class="c1"># Iterate j from 0 even for slices before first_slice in a</span>
                 <span class="c1"># partially-overlapping rep, so the unit generator advances in</span>
                 <span class="c1"># order (j=0, j=1, ...). The tiling cache ensures each</span>
-                <span class="c1"># (config, j) pair is tiled at most once.</span>
+                <span class="c1"># (config, j) pair is tiled at most once. Surface reps are whole</span>
+                <span class="c1"># reps, so the unit slices of a rep are still drawn in order.</span>
+                <span class="n">pool_idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">pool_indices</span><span class="p">[</span><span class="n">global_idx</span><span class="p">])</span>
                 <span class="k">if</span> <span class="n">config_tiles</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">slic</span> <span class="o">=</span> <span class="n">_tiled_slice</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">j</span><span class="p">)</span>
+                    <span class="n">slic</span> <span class="o">=</span> <span class="n">_tiled_slice</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">pool_idx</span><span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
-                    <span class="n">slic</span> <span class="o">=</span> <span class="n">_mosaic_slice</span><span class="p">(</span><span class="n">config_tiles</span><span class="p">,</span> <span class="n">j</span><span class="p">)</span>
+                    <span class="n">slic</span> <span class="o">=</span> <span class="n">_mosaic_slice</span><span class="p">(</span><span class="n">config_tiles</span><span class="p">,</span> <span class="n">pool_idx</span><span class="p">)</span>
 
                 <span class="k">if</span> <span class="n">global_idx</span> <span class="o">&gt;=</span> <span class="n">first_slice</span><span class="p">:</span>
                     <span class="n">exit_planes</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
@@ -3173,7 +3571,7 @@
   <div class="footer-item">
     
 <div class="extra_footer">
-  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.11.</p>
+  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.12.</p>
 </div>
   </div>
   

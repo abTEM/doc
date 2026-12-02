@@ -17,6 +17,7 @@ Artist
    .. autosummary::
    
       ~Artist.__init__
+      ~Artist.drawn_values
       ~Artist.get_power
       ~Artist.get_xlim
       ~Artist.get_ylim

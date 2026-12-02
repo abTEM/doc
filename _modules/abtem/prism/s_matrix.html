@@ -35,7 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-thebe.css?v=4fa983c6" />
-    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
@@ -54,7 +54,7 @@
     <script>let toggleOpenOnPrint = 'true';</script>
     <script src="../../../_static/togglebutton.js?v=b8b12719"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
-    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
     <script>const THEBE_JS_URL = "https://unpkg.com/thebe@0.8.2/lib/index.js"; const thebe_selector = ".thebe,.cell"; const thebe_selector_input = "pre"; const thebe_selector_output = ".output, .cell_output"</script>
     <script async="async" src="../../../_static/sphinx-thebe.js?v=c100c467"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
@@ -726,6 +726,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numbers</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">operator</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">abstractmethod</span>
@@ -752,7 +753,13 @@
     <span class="n">get_array_module</span><span class="p">,</span>
     <span class="n">validate_device</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.chunks</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chunks</span><span class="p">,</span> <span class="n">chunk_ranges</span><span class="p">,</span> <span class="n">equal_sized_chunks</span><span class="p">,</span> <span class="n">validate_chunks</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.chunks</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">Chunks</span><span class="p">,</span>
+    <span class="n">_chunk_bytes</span><span class="p">,</span>
+    <span class="n">chunk_ranges</span><span class="p">,</span>
+    <span class="n">equal_sized_chunks</span><span class="p">,</span>
+    <span class="n">validate_chunks</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.complex</span><span class="w"> </span><span class="kn">import</span> <span class="n">complex_exponential</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">TqdmWrapper</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.energy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Accelerator</span>
@@ -776,12 +783,16 @@
     <span class="n">validate_detectors</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.measurements</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseMeasurements</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.multislice</span><span class="w"> </span><span class="kn">import</span> <span class="n">allocate_multislice_measurements</span><span class="p">,</span> <span class="n">multislice_and_detect</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.multislice</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">allocate_measurement</span><span class="p">,</span>
+    <span class="n">allocate_multislice_measurements</span><span class="p">,</span>
+    <span class="n">multislice_and_detect</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.potentials.iam</span><span class="w"> </span><span class="kn">import</span> <span class="n">BasePotential</span><span class="p">,</span> <span class="n">validate_potential</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.prism.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">batch_crop_2d</span><span class="p">,</span> <span class="n">minimum_crop</span><span class="p">,</span> <span class="n">plane_waves</span><span class="p">,</span> <span class="n">wrapped_crop_2d</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.scan</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseScan</span><span class="p">,</span> <span class="n">GridScan</span><span class="p">,</span> <span class="n">validate_scan</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.transfer</span><span class="w"> </span><span class="kn">import</span> <span class="n">CTF</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.waves</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseWaves</span><span class="p">,</span> <span class="n">Probe</span><span class="p">,</span> <span class="n">Waves</span><span class="p">,</span> <span class="n">_antialias_cutoff_gpts</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.waves</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseWaves</span><span class="p">,</span> <span class="n">Probe</span><span class="p">,</span> <span class="n">Waves</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_extract_measurement</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">index</span><span class="p">):</span>
@@ -794,6 +805,25 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_wrap_measurements</span><span class="p">(</span><span class="n">measurements</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">measurements</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">ComputableList</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_squeezed</span><span class="p">(</span><span class="n">measurements</span><span class="p">):</span>
+    <span class="c1"># The public reductions remove the position axis of a bare position (x, y),</span>
+    <span class="c1"># which validate_scan flags for squeezing, as multislice does</span>
+    <span class="c1"># (reduce_ensemble); the private _reduce keeps it for the code that</span>
+    <span class="c1"># assembles several reductions.</span>
+    <span class="k">return</span> <span class="n">_wrap_measurements</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="n">measurement</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span>
+                <span class="nb">tuple</span><span class="p">(</span>
+                    <span class="n">i</span>
+                    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">axis</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">measurement</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">axis</span><span class="o">.</span><span class="n">_squeeze</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">measurement</span> <span class="ow">in</span> <span class="n">ensure_list</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_finalize_lazy_measurements</span><span class="p">(</span>
@@ -1005,6 +1035,17 @@
     <span class="k">return</span> <span class="nb">set</span><span class="p">(</span><span class="n">a_kwargs</span><span class="p">)</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">b_kwargs</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_ensemble_axes_first</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">num_ensemble_axes</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+    <span class="c1"># tensordot of the (..., n) coefficients with an (*ensemble, n, ny, nx)</span>
+    <span class="c1"># S-matrix puts the ensemble axes after the coefficient axes; the waves</span>
+    <span class="c1"># carry them in front, as every multislice result does.</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">num_ensemble_axes</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">array</span>
+    <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+    <span class="n">source</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="o">-</span><span class="mi">2</span> <span class="o">-</span> <span class="n">num_ensemble_axes</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">xp</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">num_ensemble_axes</span><span class="p">)))</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_pack_wave_vectors</span><span class="p">(</span><span class="n">wave_vectors</span><span class="p">):</span>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
         <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">wave_vector</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">wave_vector</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span> <span class="k">for</span> <span class="n">wave_vector</span> <span class="ow">in</span> <span class="n">wave_vectors</span>
@@ -1125,13 +1166,13 @@
             <span class="n">new_axis</span><span class="o">=</span><span class="n">new_axis</span><span class="p">,</span>
             <span class="n">chunks</span><span class="o">=</span><span class="n">new_chunks</span><span class="p">,</span>
             <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-            <span class="n">meta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex64</span><span class="p">),</span>
+            <span class="n">meta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">)),</span>
         <span class="p">)</span>
 
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">scan</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">block</span> <span class="o">=</span> <span class="n">da</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span>
                 <span class="p">(</span><span class="mi">0</span><span class="p">,)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span>
-                <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex64</span><span class="p">,</span>
+                <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
             <span class="p">)</span>
 
         <span class="n">blocks</span> <span class="o">+=</span> <span class="p">(</span><span class="n">block</span><span class="p">,)</span>
@@ -1397,7 +1438,7 @@
                 <span class="p">(</span><span class="mi">0</span><span class="p">,)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">3</span><span class="p">])</span> <span class="o">+</span> <span class="n">indices</span><span class="p">,</span>
                 <span class="n">da</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span>
                     <span class="p">(</span><span class="mi">0</span><span class="p">,)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">blocks</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span>
-                    <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex64</span><span class="p">,</span>
+                    <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
                 <span class="p">),</span>
             <span class="p">)</span>
             <span class="k">continue</span>
@@ -1435,7 +1476,7 @@
             <span class="n">drop_axis</span><span class="o">=</span><span class="n">drop_axis</span><span class="p">,</span>
             <span class="n">chunks</span><span class="o">=</span><span class="n">new_chunks</span><span class="p">,</span>
             <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-            <span class="n">meta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex64</span><span class="p">),</span>
+            <span class="n">meta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">)),</span>
         <span class="p">)</span>
 
         <span class="n">itemset</span><span class="p">(</span><span class="n">blocks</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">3</span><span class="p">])</span> <span class="o">+</span> <span class="n">indices</span><span class="p">,</span> <span class="n">new_block</span><span class="p">)</span>
@@ -1474,6 +1515,9 @@
 
     <span class="n">array</span> <span class="o">=</span> <span class="n">s_matrix_array</span><span class="o">.</span><span class="n">array</span>
 
+    <span class="c1"># every block is reduced with the axes metadata of the whole array, hence an</span>
+    <span class="c1"># axis whose metadata has per-member values (the exit planes) must be one</span>
+    <span class="c1"># chunk; SMatrix.build makes it one, as one multislice yields every plane</span>
     <span class="n">ctf_chunks</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">((</span><span class="n">n</span><span class="p">,)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">ctf</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">)</span>
 
     <span class="n">chunks</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="n">ctf_chunks</span> <span class="o">+</span> <span class="n">scan</span><span class="o">.</span><span class="n">shape</span>
@@ -1496,7 +1540,7 @@
         <span class="n">new_axis</span><span class="o">=</span><span class="n">new_axis</span><span class="p">,</span>
         <span class="n">chunks</span><span class="o">=</span><span class="n">chunks</span><span class="p">,</span>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-        <span class="n">meta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex64</span><span class="p">),</span>
+        <span class="n">meta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">)),</span>
     <span class="p">)</span>
 
     <span class="n">dummy_probes</span> <span class="o">=</span> <span class="n">s_matrix_array</span><span class="o">.</span><span class="n">dummy_probes</span><span class="p">(</span><span class="n">scan</span><span class="o">=</span><span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">)</span>
@@ -1605,7 +1649,9 @@
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_unpack_kwargs</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">attrs</span><span class="p">):</span>
         <span class="n">kwargs</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_unpack_kwargs</span><span class="p">(</span><span class="n">attrs</span><span class="p">)</span>
-        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"wave_vectors"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">kwargs</span><span class="p">[</span><span class="s2">"wave_vectors"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"wave_vectors"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+            <span class="n">kwargs</span><span class="p">[</span><span class="s2">"wave_vectors"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">kwargs</span>
 
         <span class="c1"># kwargs["wave_vectors"] = _pack_wave_vectors(kwargs["wave_vectors"])</span>
@@ -1625,7 +1671,8 @@
 
 <div class="viewcode-block" id="SMatrixArray.from_array_and_metadata">
 <a class="viewcode-back" href="../../../reference/api/_autosummary/abtem.prism.s_matrix.SMatrixArray.html#abtem.prism.s_matrix.SMatrixArray.from_array_and_metadata">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">from_array_and_metadata</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">axes_metadata</span><span class="p">,</span> <span class="n">metadata</span><span class="p">):</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_array_and_metadata</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">array</span><span class="p">,</span> <span class="n">axes_metadata</span><span class="p">,</span> <span class="n">metadata</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 
 
@@ -1745,6 +1792,15 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_copy_with_new_waves</span><span class="p">(</span><span class="n">waves</span><span class="p">)</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_window_crop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">positions</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""The crop box (as ``minimum_crop`` returns it) of the windows centred on</span>
+<span class="sd">        the probe positions."""</span>
+        <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span>
+        <span class="n">pixel_positions</span> <span class="o">=</span> <span class="n">positions</span> <span class="o">/</span> <span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">waves</span><span class="o">.</span><span class="n">sampling</span><span class="p">)</span> <span class="o">-</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">window_offset</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">minimum_crop</span><span class="p">(</span><span class="n">pixel_positions</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">window_gpts</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_reduce_to_waves</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">array</span><span class="p">,</span>
@@ -1756,31 +1812,24 @@
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device</span> <span class="o">==</span> <span class="s2">"gpu"</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
             <span class="n">array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
 
+        <span class="n">num_ensemble_axes</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">-</span> <span class="mi">3</span>
+
         <span class="n">position_coefficients</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
             <span class="n">position_coefficients</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">window_gpts</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">:</span>
-            <span class="n">pixel_positions</span> <span class="o">=</span> <span class="n">positions</span> <span class="o">/</span> <span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">waves</span><span class="o">.</span><span class="n">sampling</span><span class="p">)</span> <span class="o">-</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">window_offset</span>
-            <span class="p">)</span>
-
-            <span class="n">crop_corner</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">corners</span> <span class="o">=</span> <span class="n">minimum_crop</span><span class="p">(</span><span class="n">pixel_positions</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">window_gpts</span><span class="p">)</span>
+            <span class="n">crop_corner</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">corners</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_window_crop</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span>
 
             <span class="n">array</span> <span class="o">=</span> <span class="n">wrapped_crop_2d</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">crop_corner</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
 
             <span class="n">array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">tensordot</span><span class="p">(</span><span class="n">position_coefficients</span><span class="p">,</span> <span class="n">array</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">3</span><span class="p">])</span>
-
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">waves</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">3</span><span class="p">:</span>
-                <span class="n">array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="o">-</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-
+            <span class="n">array</span> <span class="o">=</span> <span class="n">_ensemble_axes_first</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">num_ensemble_axes</span><span class="p">)</span>
             <span class="n">array</span> <span class="o">=</span> <span class="n">batch_crop_2d</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">corners</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">window_gpts</span><span class="p">)</span>
 
         <span class="k">else</span><span class="p">:</span>
             <span class="n">array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">tensordot</span><span class="p">(</span><span class="n">position_coefficients</span><span class="p">,</span> <span class="n">array</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">3</span><span class="p">])</span>
-
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">waves</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">3</span><span class="p">:</span>
-                <span class="n">array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="o">-</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">_ensemble_axes_first</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">num_ensemble_axes</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="n">array</span>
 
@@ -1972,10 +2021,44 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_max_batch_reduction</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">scan</span><span class="p">,</span> <span class="n">max_batch_reduction</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"auto"</span>
     <span class="p">):</span>
-        <span class="n">shape</span> <span class="o">=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">scan</span><span class="p">),)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">window_gpts</span>
-        <span class="n">chunks</span> <span class="o">=</span> <span class="p">(</span><span class="n">max_batch_reduction</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">scan</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="c1"># a single position cannot be split, whatever its waves occupy</span>
+            <span class="k">return</span> <span class="mi">1</span>
 
-        <span class="k">return</span> <span class="n">validate_chunks</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">chunks</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="s2">"complex64"</span><span class="p">))[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+        <span class="c1"># each position is reduced to one wave per leading (ensemble and exit</span>
+        <span class="c1"># plane) member of the array block, hence an automatic batch holds the</span>
+        <span class="c1"># waves of all of them within the chunk size</span>
+        <span class="n">leading</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">tuple</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">3</span><span class="p">])</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span>
+            <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">3</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">num_leading</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">leading</span><span class="p">))</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">scan</span><span class="p">),</span> <span class="n">num_leading</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">window_gpts</span>
+        <span class="n">chunks</span> <span class="o">=</span> <span class="p">(</span><span class="n">max_batch_reduction</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">dtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="n">batch</span> <span class="o">=</span> <span class="n">validate_chunks</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">chunks</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="n">max_batch_reduction</span> <span class="o">!=</span> <span class="s2">"auto"</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">window_gpts</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">batch</span>
+
+        <span class="c1"># a batch is contracted over the box that spans its positions and one</span>
+        <span class="c1"># window, so an automatic batch is halved until the contraction of its</span>
+        <span class="c1"># first block also fits the chunk size (the first block stands for all</span>
+        <span class="c1"># blocks of a regular scan; the crop of the S-matrix to the box, n_waves x</span>
+        <span class="c1"># box and never below n_waves x window, is not counted: it would drive the</span>
+        <span class="c1"># batch to 1 whenever that term alone exceeds the chunk size)</span>
+        <span class="k">while</span> <span class="n">batch</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">block</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">scan</span><span class="o">.</span><span class="n">generate_blocks</span><span class="p">(</span><span class="n">batch</span><span class="p">))</span>
+            <span class="n">positions</span> <span class="o">=</span> <span class="n">block</span><span class="o">.</span><span class="n">item</span><span class="p">()</span><span class="o">.</span><span class="n">get_positions</span><span class="p">()</span>
+            <span class="n">box</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_window_crop</span><span class="p">(</span><span class="n">positions</span><span class="p">)[</span><span class="mi">1</span><span class="p">]))</span>
+            <span class="n">contracted</span> <span class="o">=</span> <span class="n">positions</span><span class="o">.</span><span class="n">size</span> <span class="o">//</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">num_leading</span> <span class="o">*</span> <span class="n">box</span> <span class="o">*</span> <span class="n">dtype</span><span class="o">.</span><span class="n">itemsize</span>
+            <span class="k">if</span> <span class="n">contracted</span> <span class="o">&lt;=</span> <span class="n">_chunk_bytes</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">):</span>
+                <span class="k">break</span>
+            <span class="n">batch</span> <span class="o">//=</span> <span class="mi">2</span>
+
+        <span class="k">return</span> <span class="n">batch</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_validate_reduction_scheme</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reduction_scheme</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">interpolation</span> <span class="o">==</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="ow">and</span> <span class="n">reduction_scheme</span> <span class="o">==</span> <span class="s2">"no-chunks"</span><span class="p">:</span>
@@ -2015,12 +2098,33 @@
 <span class="sd">            better utilize thread parallelization, but requires more memory and floating</span>
 <span class="sd">            point operations. If 'auto' (default), the batch size is automatically</span>
 <span class="sd">            chosen based on the abtem user configuration settings "dask.chunk-size" and</span>
-<span class="sd">            "dask.chunk-size-gpu".</span>
+<span class="sd">            "dask.chunk-size-gpu", counting the region that spans the positions of a</span>
+<span class="sd">            batch when the waves are cropped to a window.</span>
+<span class="sd">            If 'auto', a batch holds the reduced waves of every exit plane and</span>
+<span class="sd">            S-matrix ensemble member within the chunk size.</span>
 <span class="sd">        rechunk : two int or str, optional</span>
 <span class="sd">            Partitioning of the scan. The scattering matrix will be reduced in similarly</span>
 <span class="sd">            partitioned chunks. Should be equal to or greater than the interpolation.</span>
 <span class="sd">        """</span>
+        <span class="k">return</span> <span class="n">_squeezed</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span><span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">,</span> <span class="n">detectors</span><span class="p">,</span> <span class="n">max_batch_reduction</span><span class="p">,</span> <span class="n">reduction_scheme</span><span class="p">)</span>
+        <span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_reduce</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">scan</span><span class="p">:</span> <span class="n">BaseScan</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">ctf</span><span class="p">:</span> <span class="n">CTF</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">detectors</span><span class="p">:</span> <span class="n">BaseDetector</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseDetector</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_batch_reduction</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"auto"</span><span class="p">,</span>
+        <span class="n">reduction_scheme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"auto"</span><span class="p">,</span>
+        <span class="n">_defer_frozen_phonon_reduction</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BaseMeasurements</span> <span class="o">|</span> <span class="n">Waves</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseMeasurements</span> <span class="o">|</span> <span class="n">Waves</span><span class="p">]:</span>
+        <span class="c1"># reduce, keeping the position axis of a bare position for the caller</span>
+        <span class="c1"># that assembles the results of several reductions. A caller that holds</span>
+        <span class="c1"># one member of an S-matrix ensemble defers the averaging of every axis</span>
+        <span class="c1"># flagged ensemble_mean (frozen phonons, a CTF ensemble) to itself: it</span>
+        <span class="c1"># allocates the members' measurements with those axes.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">accelerator</span><span class="o">.</span><span class="n">check_is_defined</span><span class="p">()</span>
 
         <span class="k">if</span> <span class="n">ctf</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -2031,11 +2135,6 @@
 
         <span class="k">if</span> <span class="n">ctf</span><span class="o">.</span><span class="n">semiangle_cutoff</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">:</span>
             <span class="n">ctf</span><span class="o">.</span><span class="n">semiangle_cutoff</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">semiangle_cutoff</span>
-
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">scan</span><span class="p">,</span> <span class="n">BaseScan</span><span class="p">):</span>
-            <span class="n">squeeze</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mi">3</span><span class="p">,)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">squeeze</span> <span class="o">=</span> <span class="p">()</span>
 
         <span class="k">if</span> <span class="n">scan</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">scan</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">extent</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">extent</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span>
@@ -2076,21 +2175,19 @@
                 <span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">,</span> <span class="n">detectors</span><span class="p">,</span> <span class="n">max_batch_reduction</span><span class="p">,</span> <span class="n">pbar</span><span class="o">=</span><span class="n">pbar</span>
             <span class="p">)</span>
             <span class="c1"># Ensemble axes flagged ensemble_mean (frozen phonons by default, or</span>
-            <span class="c1"># a CTF ensemble) were returned unreduced, unlike the lazy branch,</span>
-            <span class="c1"># which averages them in _finalize_lazy_measurements.</span>
-            <span class="n">measurements</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="p">(</span>
-                    <span class="n">measurement</span><span class="o">.</span><span class="n">reduce_ensemble</span><span class="p">()</span>
-                    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">measurement</span><span class="p">,</span> <span class="s2">"reduce_ensemble"</span><span class="p">)</span>
-                    <span class="k">else</span> <span class="n">measurement</span>
-                <span class="p">)</span>
-                <span class="k">for</span> <span class="n">measurement</span> <span class="ow">in</span> <span class="n">measurements</span>
-            <span class="p">]</span>
+            <span class="c1"># a CTF ensemble) are returned unreduced; they are averaged here, as</span>
+            <span class="c1"># the lazy branch averages them in _finalize_lazy_measurements.</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_defer_frozen_phonon_reduction</span><span class="p">:</span>
+                <span class="n">measurements</span> <span class="o">=</span> <span class="p">[</span>
+                    <span class="p">(</span>
+                        <span class="n">measurement</span><span class="o">.</span><span class="n">reduce_ensemble</span><span class="p">()</span>
+                        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">measurement</span><span class="p">,</span> <span class="s2">"reduce_ensemble"</span><span class="p">)</span>
+                        <span class="k">else</span> <span class="n">measurement</span>
+                    <span class="p">)</span>
+                    <span class="k">for</span> <span class="n">measurement</span> <span class="ow">in</span> <span class="n">measurements</span>
+                <span class="p">]</span>
 
-        <span class="n">measurements</span> <span class="o">=</span> <span class="p">[</span><span class="n">measurement</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">squeeze</span><span class="p">)</span> <span class="k">for</span> <span class="n">measurement</span> <span class="ow">in</span> <span class="n">measurements</span><span class="p">]</span>
-        <span class="n">out</span> <span class="o">=</span> <span class="n">_wrap_measurements</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">out</span></div>
-
+        <span class="k">return</span> <span class="n">_wrap_measurements</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span>
 
 <div class="viewcode-block" id="SMatrixArray.scan">
 <a class="viewcode-back" href="../../../reference/api/_autosummary/abtem.prism.s_matrix.SMatrixArray.html#abtem.prism.s_matrix.SMatrixArray.scan">[docs]</a>
@@ -2125,7 +2222,10 @@
 <span class="sd">            better utilize thread parallelization, but requires more memory and floating</span>
 <span class="sd">            point operations. If 'auto' (default), the batch size is automatically</span>
 <span class="sd">            chosen based on the abtem user configuration settings "dask.chunk-size" and</span>
-<span class="sd">            "dask.chunk-size-gpu".</span>
+<span class="sd">            "dask.chunk-size-gpu", counting the region that spans the positions of a</span>
+<span class="sd">            batch when the waves are cropped to a window.</span>
+<span class="sd">            If 'auto', a batch holds the reduced waves of every exit plane and</span>
+<span class="sd">            S-matrix ensemble member within the chunk size.</span>
 <span class="sd">        rechunk : str or tuple of int, optional</span>
 <span class="sd">            Parallel reduction of the SMatrix requires rechunking the Dask array from</span>
 <span class="sd">            chunking along the expansion axis to chunking over the spatial axes.</span>
@@ -2150,7 +2250,7 @@
             <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
             <span class="n">detectors</span><span class="o">=</span><span class="n">detectors</span><span class="p">,</span>
             <span class="n">max_batch_reduction</span><span class="o">=</span><span class="n">max_batch_reduction</span><span class="p">,</span>
-            <span class="n">rechunk</span><span class="o">=</span><span class="n">rechunk</span><span class="p">,</span>
+            <span class="n">reduction_scheme</span><span class="o">=</span><span class="n">rechunk</span><span class="p">,</span>
         <span class="p">)</span></div>
 </div>
 
@@ -2373,17 +2473,39 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_interpolation</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_wave_vector_chunks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">max_batch</span><span class="p">):</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_batch</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="n">max_batch</span> <span class="o">=</span> <span class="n">max_batch</span> <span class="o">*</span> <span class="n">reduce</span><span class="p">(</span><span class="n">operator</span><span class="o">.</span><span class="n">mul</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">)</span>
+        <span class="c1"># each plane wave is propagated to every exit plane, hence an automatic</span>
+        <span class="c1"># batch holds the waves of all exit planes within the chunk size</span>
+        <span class="n">exit_planes_shape</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_planes_shape_and_metadata</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_batch</span><span class="p">,</span> <span class="n">numbers</span><span class="o">.</span><span class="n">Integral</span><span class="p">):</span>
+            <span class="n">max_batch</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_batch</span><span class="p">)</span> <span class="o">*</span> <span class="n">reduce</span><span class="p">(</span><span class="n">operator</span><span class="o">.</span><span class="n">mul</span><span class="p">,</span> <span class="n">exit_planes_shape</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">)</span>
 
         <span class="n">chunks</span> <span class="o">=</span> <span class="n">validate_chunks</span><span class="p">(</span>
-            <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">),)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">,</span>
-            <span class="n">chunks</span><span class="o">=</span><span class="p">(</span><span class="s2">"auto"</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span>
+            <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">),)</span> <span class="o">+</span> <span class="n">exit_planes_shape</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">,</span>
+            <span class="n">chunks</span><span class="o">=</span><span class="p">(</span><span class="s2">"auto"</span><span class="p">,)</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,)</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">exit_planes_shape</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span><span class="p">),</span>
             <span class="n">max_elements</span><span class="o">=</span><span class="n">max_batch</span><span class="p">,</span>
-            <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="s2">"complex64"</span><span class="p">),</span>
+            <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">)),</span>
             <span class="n">device</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="n">chunks</span>
+        <span class="k">return</span> <span class="n">chunks</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">chunks</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:]</span>
+
+<div class="viewcode-block" id="SMatrix.dummy_probes">
+<a class="viewcode-back" href="../../../reference/api/_autosummary/abtem.prism.s_matrix.SMatrix.html#abtem.prism.s_matrix.SMatrix.dummy_probes">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">dummy_probes</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">scan</span><span class="p">:</span> <span class="n">BaseScan</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">ctf</span><span class="p">:</span> <span class="n">CTF</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">plane</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"entrance"</span><span class="p">,</span>
+        <span class="n">downsample</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Probe</span><span class="p">:</span>
+        <span class="c1"># the probes of the unbuilt S-matrix carry the band limit that build</span>
+        <span class="c1"># records, also when the caller supplies the rest of the metadata</span>
+        <span class="n">metadata</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"metadata"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">)}</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">downsampled_gpts</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">:</span>
+            <span class="n">metadata</span><span class="p">[</span><span class="s2">"antialias_sampling"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampling</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"metadata"</span><span class="p">]</span> <span class="o">=</span> <span class="n">metadata</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">dummy_probes</span><span class="p">(</span><span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">,</span> <span class="n">plane</span><span class="p">,</span> <span class="n">downsample</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">downsampled_gpts</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
@@ -2435,6 +2557,8 @@
 <span class="sd">            If not given, defaults to the setting in the user configuration file.</span>
 <span class="sd">        max_batch : int or str, optional</span>
 <span class="sd">            The number of expansion plane waves in each run of the multislice algorithm.</span>
+<span class="sd">            If 'auto', a batch holds the waves of every exit plane within the</span>
+<span class="sd">            chunk size.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -2449,6 +2573,19 @@
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_default_ensemble_chunks</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">potential</span><span class="o">.</span><span class="n">_default_ensemble_chunks</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_exit_planes_shape_and_metadata</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">AxisMetadata</span><span class="p">]]:</span>
+        <span class="c1"># Each plane wave's multislice returns one exit wave per exit plane, on</span>
+        <span class="c1"># an axis between the potential ensemble axes and the expansion axis,</span>
+        <span class="c1"># as multislice.py's _potential_ensemble_shape_and_metadata places it.</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">potential</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">potential</span><span class="o">.</span><span class="n">exit_planes</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(),</span> <span class="p">[]</span>
+        <span class="k">return</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">potential</span><span class="o">.</span><span class="n">exit_planes</span><span class="p">),),</span> <span class="p">[</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">potential</span><span class="o">.</span><span class="n">_get_exit_planes_axes_metadata</span><span class="p">()</span>
+        <span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_partition_args</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chunks</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,),</span> <span class="n">lazy</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">):</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">potential</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -2501,7 +2638,9 @@
 
         <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">s_matrix</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
 
-        <span class="n">wave_vectors</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">s_matrix</span><span class="o">.</span><span class="n">wave_vectors</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="n">wave_vectors</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+            <span class="n">s_matrix</span><span class="o">.</span><span class="n">wave_vectors</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="p">)</span>
 
         <span class="n">array</span> <span class="o">=</span> <span class="n">plane_waves</span><span class="p">(</span>
             <span class="n">wave_vectors</span><span class="p">[</span><span class="n">wave_vector_range</span><span class="p">],</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">extent</span><span class="p">,</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">gpts</span>
@@ -2524,14 +2663,7 @@
             <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 
         <span class="k">if</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">downsampled_gpts</span> <span class="o">!=</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">gpts</span><span class="p">:</span>
-            <span class="n">waves</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"adjusted_antialias_cutoff_gpts"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">waves</span><span class="o">.</span><span class="n">antialias_cutoff_gpts</span>
-            <span class="p">)</span>
-
-            <span class="n">waves</span> <span class="o">=</span> <span class="n">waves</span><span class="o">.</span><span class="n">downsample</span><span class="p">(</span>
-                <span class="n">gpts</span><span class="o">=</span><span class="n">s_matrix</span><span class="o">.</span><span class="n">downsampled_gpts</span><span class="p">,</span>
-                <span class="n">normalization</span><span class="o">=</span><span class="s2">"intensity"</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">waves</span> <span class="o">=</span> <span class="n">waves</span><span class="o">.</span><span class="n">downsample</span><span class="p">(</span><span class="n">gpts</span><span class="o">=</span><span class="n">s_matrix</span><span class="o">.</span><span class="n">downsampled_gpts</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">store_on_host</span> <span class="ow">and</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">device</span> <span class="o">==</span> <span class="s2">"gpu"</span><span class="p">:</span>
             <span class="n">waves</span> <span class="o">=</span> <span class="n">waves</span><span class="o">.</span><span class="n">to_cpu</span><span class="p">()</span>
@@ -2554,6 +2686,8 @@
 <span class="sd">            If not given, defaults to the setting in the user configuration file.</span>
 <span class="sd">        max_batch : int or str, optional</span>
 <span class="sd">            The number of expansion plane waves in each run of the multislice algorithm.</span>
+<span class="sd">            If 'auto', a batch holds the waves of every exit plane within the</span>
+<span class="sd">            chunk size.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -2563,6 +2697,8 @@
         <span class="n">lazy</span> <span class="o">=</span> <span class="n">validate_lazy</span><span class="p">(</span><span class="n">lazy</span><span class="p">)</span>
 
         <span class="n">downsampled_gpts</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">downsampled_gpts</span>
+
+        <span class="n">exit_planes_shape</span><span class="p">,</span> <span class="n">exit_planes_metadata</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_planes_shape_and_metadata</span>
 
         <span class="n">s_matrix_blocks</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_blocks</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
@@ -2602,6 +2738,12 @@
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">potential</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">potential</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">:</span>
                 <span class="n">symbols</span> <span class="o">=</span> <span class="n">symbols</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
 
+            <span class="n">new_axes</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">if</span> <span class="n">exit_planes_shape</span><span class="p">:</span>
+                <span class="n">plane_symbol</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">symbols</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+                <span class="n">new_axes</span> <span class="o">=</span> <span class="p">{</span><span class="n">plane_symbol</span><span class="p">:</span> <span class="n">exit_planes_shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]}</span>
+                <span class="n">symbols</span> <span class="o">=</span> <span class="n">symbols</span><span class="p">[:</span><span class="o">-</span><span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">plane_symbol</span><span class="p">,)</span> <span class="o">+</span> <span class="n">symbols</span><span class="p">[</span><span class="o">-</span><span class="mi">3</span><span class="p">:]</span>
+
             <span class="n">pbar</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"diagnostics.task_progress"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
 
             <span class="n">array</span> <span class="o">=</span> <span class="n">da</span><span class="o">.</span><span class="n">blockwise</span><span class="p">(</span>
@@ -2613,6 +2755,7 @@
                 <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span>
                 <span class="n">concatenate</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">adjust_chunks</span><span class="o">=</span><span class="n">adjust_chunks</span><span class="p">,</span>
+                <span class="n">new_axes</span><span class="o">=</span><span class="n">new_axes</span><span class="p">,</span>
                 <span class="n">pbar</span><span class="o">=</span><span class="n">pbar</span><span class="p">,</span>
                 <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">)),</span>
             <span class="p">)</span>
@@ -2622,21 +2765,23 @@
                 <span class="n">wave_vector_chunks</span><span class="p">,</span> <span class="n">lazy</span><span class="o">=</span><span class="kc">False</span>
             <span class="p">)</span>
 
+            <span class="n">shape</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span>
+                <span class="o">+</span> <span class="n">exit_planes_shape</span>
+                <span class="o">+</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">),)</span>
+                <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">downsampled_gpts</span>
+            <span class="p">)</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">store_on_host</span><span class="p">:</span>
-                <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span> <span class="o">+</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">),)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">downsampled_gpts</span><span class="p">,</span>
-                    <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-                <span class="p">)</span>
+                <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="n">array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span> <span class="o">+</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">),)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">downsampled_gpts</span><span class="p">,</span>
-                    <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-                <span class="p">)</span>
+                <span class="n">array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
 
             <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">s_matrix</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">generate_blocks</span><span class="p">(</span><span class="mi">1</span><span class="p">):</span>
                 <span class="n">s_matrix</span> <span class="o">=</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
                 <span class="k">for</span> <span class="n">start</span><span class="p">,</span> <span class="n">stop</span> <span class="ow">in</span> <span class="n">wave_vector_blocks</span><span class="p">:</span>
-                    <span class="n">items</span> <span class="o">=</span> <span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">stop</span><span class="p">),)</span>
+                    <span class="n">items</span> <span class="o">=</span> <span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="kc">None</span><span class="p">),)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">exit_planes_shape</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span>
+                        <span class="nb">slice</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">stop</span><span class="p">),</span>
+                    <span class="p">)</span>
                     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">:</span>
                         <span class="n">items</span> <span class="o">=</span> <span class="n">i</span> <span class="o">+</span> <span class="n">items</span>
 
@@ -2652,13 +2797,14 @@
             <span class="n">energy</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">energy</span><span class="p">,</span>
             <span class="n">extent</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">extent</span><span class="p">,</span>
             <span class="n">ensemble_axes_metadata</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span>
+            <span class="o">+</span> <span class="n">exit_planes_metadata</span>
             <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_axes_metadata</span><span class="p">[:</span><span class="mi">1</span><span class="p">],</span>
         <span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">downsampled_gpts</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">:</span>
-            <span class="n">waves</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"adjusted_antialias_cutoff_gpts"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_antialias_cutoff_gpts</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">window_gpts</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampling</span>
-            <span class="p">)</span>
+            <span class="c1"># the sampling of the full grid, whose antialias cutoff band-limits the</span>
+            <span class="c1"># downsampled waves on every grid the reduction detects on</span>
+            <span class="n">waves</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"antialias_sampling"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampling</span>
 
         <span class="n">s_matrix_array</span> <span class="o">=</span> <span class="n">SMatrixArray</span><span class="o">.</span><span class="n">_from_waves</span><span class="p">(</span>
             <span class="n">waves</span><span class="p">,</span>
@@ -2704,17 +2850,25 @@
 <span class="sd">        ctf : CTF</span>
 <span class="sd">            Contrast transfer function from used for calculating the expansion</span>
 <span class="sd">            coefficients in the reduction of the SMatrix.</span>
-<span class="sd">        max_batch_multislice : int, optional</span>
-<span class="sd">            The number of wave functions in each chunk of the Dask array.</span>
+<span class="sd">        max_batch_multislice : int or str, optional</span>
+<span class="sd">            The number of plane waves of the S-matrix propagated together in one run</span>
+<span class="sd">            of the multislice algorithm, as `max_batch` of :meth:`SMatrix.build`,</span>
+<span class="sd">            lazy or not. With a lazy S-matrix in chunks, it is the size of the Dask</span>
+<span class="sd">            chunks along the plane-wave axis.</span>
 <span class="sd">            If 'auto' (default), the batch size is automatically chosen based on the</span>
 <span class="sd">            abTEM user configuration settings "dask.chunk-size" and</span>
 <span class="sd">            "dask.chunk-size-gpu".</span>
+<span class="sd">            If 'auto', a batch holds the waves of every exit plane within the</span>
+<span class="sd">            chunk size.</span>
 <span class="sd">        max_batch_reduction : int or str, optional</span>
 <span class="sd">            Number of positions per reduction operation. A large number of positions</span>
 <span class="sd">            better utilize thread parallelization, but requires more memory and floating</span>
 <span class="sd">            point operations. If 'auto' (default), the batch size is automatically</span>
 <span class="sd">            chosen based on the abtem user configuration settings "dask.chunk-size" and</span>
-<span class="sd">            "dask.chunk-size-gpu".</span>
+<span class="sd">            "dask.chunk-size-gpu", counting the region that spans the positions of a</span>
+<span class="sd">            batch when the waves are cropped to a window.</span>
+<span class="sd">            If 'auto', a batch holds the reduced waves of every exit plane and</span>
+<span class="sd">            S-matrix ensemble member within the chunk size.</span>
 <span class="sd">        reduction_scheme : str or tuple of int, optional</span>
 <span class="sd">            Parallel reduction of the SMatrix requires rechunking the Dask array from</span>
 <span class="sd">            chunking along the expansion axis to chunking over the spatial axes.</span>
@@ -2724,7 +2878,8 @@
 <span class="sd">        disable_s_matrix_chunks : bool, optional</span>
 <span class="sd">            If True, each S-Matrix is kept as a single chunk, thus lowering the</span>
 <span class="sd">            communication overhead, but providing fewer opportunities for</span>
-<span class="sd">            parallelization.</span>
+<span class="sd">            parallelization. Each task then holds a whole S-matrix,</span>
+<span class="sd">            including every exit plane.</span>
 <span class="sd">        lazy : bool, optional</span>
 <span class="sd">            If True, create the measurements lazily, otherwise, calculate instantly.</span>
 <span class="sd">            If None, this defaults to the value set in the configuration file.</span>
@@ -2757,7 +2912,9 @@
         <span class="p">)</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_eager_build_s_matrix_detect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">,</span> <span class="n">detectors</span><span class="p">,</span> <span class="n">squeeze</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_eager_build_s_matrix_detect</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">,</span> <span class="n">detectors</span><span class="p">,</span> <span class="n">squeeze</span><span class="p">,</span> <span class="n">max_batch_multislice</span>
+    <span class="p">):</span>
         <span class="n">extra_ensemble_axes_shape</span> <span class="o">=</span> <span class="p">()</span>
         <span class="n">extra_ensemble_axes_metadata</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">shape</span><span class="p">,</span> <span class="n">axis_metadata</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
@@ -2769,33 +2926,52 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">extra_ensemble_axes_shape</span> <span class="o">+=</span> <span class="p">(</span><span class="n">shape</span><span class="p">,)</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">potential</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">potential</span><span class="o">.</span><span class="n">exit_planes</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="n">extra_ensemble_axes_shape</span> <span class="o">=</span> <span class="n">extra_ensemble_axes_shape</span> <span class="o">+</span> <span class="p">(</span>
-                <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">potential</span><span class="o">.</span><span class="n">exit_planes</span><span class="p">),</span>
-            <span class="p">)</span>
-            <span class="n">extra_ensemble_axes_metadata</span> <span class="o">=</span> <span class="n">extra_ensemble_axes_metadata</span> <span class="o">+</span> <span class="p">[</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">potential</span><span class="o">.</span><span class="n">base_axes_metadata</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="p">]</span>
+        <span class="c1"># the exit-plane axis has one value per exit plane, not one per slice as</span>
+        <span class="c1"># the potential's base ThicknessAxis</span>
+        <span class="n">exit_planes_shape</span><span class="p">,</span> <span class="n">exit_planes_metadata</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_planes_shape_and_metadata</span>
+        <span class="n">extra_ensemble_axes_shape</span> <span class="o">=</span> <span class="n">extra_ensemble_axes_shape</span> <span class="o">+</span> <span class="n">exit_planes_shape</span>
+        <span class="n">extra_ensemble_axes_metadata</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">extra_ensemble_axes_metadata</span> <span class="o">+</span> <span class="n">exit_planes_metadata</span>
+        <span class="p">)</span>
 
         <span class="n">detectors</span> <span class="o">=</span> <span class="n">validate_detectors</span><span class="p">(</span><span class="n">detectors</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">:</span>
-            <span class="n">measurements</span> <span class="o">=</span> <span class="n">allocate_multislice_measurements</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">dummy_probes</span><span class="p">(</span><span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">),</span>
-                <span class="n">detectors</span><span class="p">,</span>
-                <span class="n">extra_ensemble_axes_shape</span><span class="p">,</span>
-                <span class="n">extra_ensemble_axes_metadata</span><span class="p">,</span>
-            <span class="p">)</span>
+            <span class="n">dummy_probes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">dummy_probes</span><span class="p">(</span><span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">)</span>
+            <span class="c1"># Wave functions are not averaged over an ensemble (reduce_ensemble</span>
+            <span class="c1"># averages measurements only), so they keep every member.</span>
+            <span class="n">measurements</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">detector</span> <span class="ow">in</span> <span class="n">detectors</span><span class="p">:</span>
+                <span class="n">out_type</span> <span class="o">=</span> <span class="n">detector</span><span class="o">.</span><span class="n">_out_type</span><span class="p">(</span><span class="n">dummy_probes</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+                <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">out_type</span><span class="p">,</span> <span class="n">BaseMeasurements</span><span class="p">):</span>
+                    <span class="n">shape</span> <span class="o">=</span> <span class="n">extra_ensemble_axes_shape</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span> <span class="o">+</span> <span class="n">exit_planes_shape</span>
+                <span class="n">measurements</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">allocate_measurement</span><span class="p">(</span>
+                        <span class="n">dummy_probes</span><span class="p">,</span> <span class="n">detector</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">extra_ensemble_axes_metadata</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">measurements</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">averaged</span><span class="p">(</span><span class="n">measurement</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">(</span>
+                <span class="nb">isinstance</span><span class="p">(</span><span class="n">measurement</span><span class="p">,</span> <span class="n">BaseMeasurements</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="n">measurement</span><span class="o">.</span><span class="n">axes_metadata</span>
+                <span class="ow">and</span> <span class="n">measurement</span><span class="o">.</span><span class="n">axes_metadata</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">_ensemble_mean</span>
+            <span class="p">)</span>
 
         <span class="n">num_blocks</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">s_matrix</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">generate_blocks</span><span class="p">(</span><span class="mi">1</span><span class="p">):</span>
             <span class="n">s_matrix</span> <span class="o">=</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
-            <span class="n">s_matrix_array</span> <span class="o">=</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">s_matrix_array</span> <span class="o">=</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">max_batch</span><span class="o">=</span><span class="n">max_batch_multislice</span><span class="p">)</span>
 
-            <span class="n">new_measurements</span> <span class="o">=</span> <span class="n">s_matrix_array</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span>
-                <span class="n">scan</span><span class="o">=</span><span class="n">scan</span><span class="p">,</span> <span class="n">detectors</span><span class="o">=</span><span class="n">detectors</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span>
+            <span class="n">new_measurements</span> <span class="o">=</span> <span class="n">s_matrix_array</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
+                <span class="n">scan</span><span class="o">=</span><span class="n">scan</span><span class="p">,</span>
+                <span class="n">detectors</span><span class="o">=</span><span class="n">detectors</span><span class="p">,</span>
+                <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
+                <span class="n">_defer_frozen_phonon_reduction</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>
 
             <span class="n">new_measurements</span> <span class="o">=</span> <span class="n">ensure_list</span><span class="p">(</span><span class="n">new_measurements</span><span class="p">)</span>
@@ -2804,7 +2980,7 @@
                 <span class="n">measurements</span> <span class="o">=</span> <span class="n">new_measurements</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">for</span> <span class="n">measurement</span><span class="p">,</span> <span class="n">new_measurement</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">measurements</span><span class="p">,</span> <span class="n">new_measurements</span><span class="p">):</span>
-                    <span class="k">if</span> <span class="n">measurement</span><span class="o">.</span><span class="n">axes_metadata</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">_ensemble_mean</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">averaged</span><span class="p">(</span><span class="n">measurement</span><span class="p">):</span>
                         <span class="n">measurement</span><span class="o">.</span><span class="n">array</span><span class="p">[:]</span> <span class="o">+=</span> <span class="n">new_measurement</span><span class="o">.</span><span class="n">array</span>
                     <span class="k">else</span><span class="p">:</span>
                         <span class="n">measurement</span><span class="o">.</span><span class="n">array</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_measurement</span><span class="o">.</span><span class="n">array</span>
@@ -2814,7 +2990,7 @@
         <span class="c1"># measurements = list(measurements.values())</span>
 
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">measurement</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">measurements</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">measurement</span><span class="o">.</span><span class="n">axes_metadata</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">_ensemble_mean</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">averaged</span><span class="p">(</span><span class="n">measurement</span><span class="p">):</span>
                 <span class="k">if</span> <span class="n">num_blocks</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
                     <span class="n">measurement</span><span class="o">.</span><span class="n">array</span><span class="p">[:]</span> <span class="o">/=</span> <span class="n">num_blocks</span>
                 <span class="k">if</span> <span class="n">squeeze</span><span class="p">:</span>
@@ -2823,10 +2999,16 @@
         <span class="k">return</span> <span class="n">measurements</span>
 
     <span class="nd">@staticmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_lazy_build_s_matrix_detect</span><span class="p">(</span><span class="n">s_matrix</span><span class="p">,</span> <span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">,</span> <span class="n">detectors</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_lazy_build_s_matrix_detect</span><span class="p">(</span>
+        <span class="n">s_matrix</span><span class="p">,</span> <span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">,</span> <span class="n">detectors</span><span class="p">,</span> <span class="n">max_batch_multislice</span>
+    <span class="p">):</span>
         <span class="n">s_matrix</span> <span class="o">=</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
         <span class="n">measurements</span> <span class="o">=</span> <span class="n">s_matrix</span><span class="o">.</span><span class="n">_eager_build_s_matrix_detect</span><span class="p">(</span>
-            <span class="n">scan</span><span class="o">=</span><span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span> <span class="n">detectors</span><span class="o">=</span><span class="n">detectors</span><span class="p">,</span> <span class="n">squeeze</span><span class="o">=</span><span class="kc">False</span>
+            <span class="n">scan</span><span class="o">=</span><span class="n">scan</span><span class="p">,</span>
+            <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
+            <span class="n">detectors</span><span class="o">=</span><span class="n">detectors</span><span class="p">,</span>
+            <span class="n">squeeze</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">max_batch_multislice</span><span class="o">=</span><span class="n">max_batch_multislice</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="c1"># measurements = ensure_list(measurements)</span>
 
@@ -2865,17 +3047,25 @@
 <span class="sd">        ctf : CTF</span>
 <span class="sd">            Contrast transfer function from used for calculating the expansion</span>
 <span class="sd">            coefficients in the reduction of the SMatrix.</span>
-<span class="sd">        max_batch_multislice : int, optional</span>
-<span class="sd">            The number of wave functions in each chunk of the Dask array.</span>
+<span class="sd">        max_batch_multislice : int or str, optional</span>
+<span class="sd">            The number of plane waves of the S-matrix propagated together in one run</span>
+<span class="sd">            of the multislice algorithm, as `max_batch` of :meth:`SMatrix.build`,</span>
+<span class="sd">            lazy or not. With a lazy S-matrix in chunks, it is the size of the Dask</span>
+<span class="sd">            chunks along the plane-wave axis.</span>
 <span class="sd">            If 'auto' (default), the batch size is automatically chosen based on the</span>
 <span class="sd">            abTEM user configuration settings "dask.chunk-size" and</span>
 <span class="sd">            "dask.chunk-size-gpu".</span>
+<span class="sd">            If 'auto', a batch holds the waves of every exit plane within the</span>
+<span class="sd">            chunk size.</span>
 <span class="sd">        max_batch_reduction : int or str, optional</span>
 <span class="sd">            Number of positions per reduction operation. A large number of positions</span>
 <span class="sd">            better utilize thread parallelization, but requires more memory and floating</span>
 <span class="sd">            point operations. If 'auto' (default), the batch size</span>
 <span class="sd">            is automatically chosen based on the abtem user configuration settings</span>
-<span class="sd">            "dask.chunk-size" and "dask.chunk-size-gpu".</span>
+<span class="sd">            "dask.chunk-size" and "dask.chunk-size-gpu", counting the region that</span>
+<span class="sd">            spans the positions of a batch when the waves are cropped to a window.</span>
+<span class="sd">            If 'auto', a batch holds the reduced waves of every exit plane and</span>
+<span class="sd">            S-matrix ensemble member within the chunk size.</span>
 <span class="sd">        reduction_scheme : str, optional</span>
 <span class="sd">            Parallel reduction of the SMatrix requires rechunking the Dask array from</span>
 <span class="sd">            chunking along the expansion axis to chunking over the spatial axes.</span>
@@ -2885,7 +3075,8 @@
 <span class="sd">        disable_s_matrix_chunks : bool, optional</span>
 <span class="sd">            If True, each S-Matrix is kept as a single chunk, thus lowering the</span>
 <span class="sd">            communication overhead, but providing fewer opportunities for</span>
-<span class="sd">            parallelization.</span>
+<span class="sd">            parallelization. Each task then holds a whole S-matrix,</span>
+<span class="sd">            including every exit plane.</span>
 <span class="sd">        lazy : bool, optional</span>
 <span class="sd">            If True, create the measurements lazily, otherwise, calculate instantly.</span>
 <span class="sd">            If None, this defaults to the value set in the configuration file.</span>
@@ -2916,7 +3107,11 @@
             <span class="n">scan</span> <span class="o">=</span> <span class="n">validate_scan</span><span class="p">(</span><span class="n">scan</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
 
             <span class="n">measurements</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eager_build_s_matrix_detect</span><span class="p">(</span>
-                <span class="n">scan</span><span class="p">,</span> <span class="n">ctf</span><span class="p">,</span> <span class="n">detectors</span><span class="p">,</span> <span class="n">squeeze</span><span class="o">=</span><span class="kc">True</span>
+                <span class="n">scan</span><span class="p">,</span>
+                <span class="n">ctf</span><span class="p">,</span>
+                <span class="n">detectors</span><span class="p">,</span>
+                <span class="n">squeeze</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">max_batch_multislice</span><span class="o">=</span><span class="n">max_batch_multislice</span><span class="p">,</span>
             <span class="p">)</span>
             <span class="c1"># The S-matrix (potential) ensemble is averaged block by block</span>
             <span class="c1"># above, but CTF ensemble axes flagged ensemble_mean were returned</span>
@@ -2927,29 +3122,36 @@
                 <span class="k">else</span> <span class="n">measurement</span>
                 <span class="k">for</span> <span class="n">measurement</span> <span class="ow">in</span> <span class="n">ensure_list</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span>
             <span class="p">]</span>
-            <span class="k">return</span> <span class="n">_wrap_measurements</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">_squeezed</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">disable_s_matrix_chunks</span><span class="p">:</span>
             <span class="n">scan</span> <span class="o">=</span> <span class="n">validate_scan</span><span class="p">(</span><span class="n">scan</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span>
 
             <span class="n">blocks</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_blocks</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
+            <span class="n">exit_planes_shape</span><span class="p">,</span> <span class="n">exit_planes_metadata</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_exit_planes_shape_and_metadata</span>
+            <span class="p">)</span>
+
             <span class="n">chunks</span> <span class="o">=</span> <span class="p">()</span>
             <span class="n">drop_axis</span> <span class="o">=</span> <span class="p">()</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">:</span>
                 <span class="n">blocks</span> <span class="o">=</span> <span class="n">blocks</span><span class="p">[</span><span class="kc">None</span><span class="p">]</span>  <span class="c1"># expand 0-d to 1-d so drop_axis=(0,) is valid</span>
                 <span class="n">drop_axis</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,)</span>
-                <span class="n">new_axis</span> <span class="o">=</span> <span class="n">tuple_range</span><span class="p">(</span>
-                    <span class="n">offset</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">length</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">scan</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">ctf</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">)</span>
-                <span class="p">)</span>
+                <span class="n">offset</span> <span class="o">=</span> <span class="mi">0</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">chunks</span> <span class="o">+=</span> <span class="n">blocks</span><span class="o">.</span><span class="n">chunks</span>
-                <span class="n">new_axis</span> <span class="o">=</span> <span class="n">tuple_range</span><span class="p">(</span>
-                    <span class="n">offset</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">blocks</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span>
-                    <span class="n">length</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">scan</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">ctf</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">),</span>
-                <span class="p">)</span>
+                <span class="n">offset</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">blocks</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 
-            <span class="n">chunks</span> <span class="o">+=</span> <span class="n">ctf</span><span class="o">.</span><span class="n">ensemble_shape</span> <span class="o">+</span> <span class="n">scan</span><span class="o">.</span><span class="n">shape</span>
+            <span class="n">new_axis</span> <span class="o">=</span> <span class="n">tuple_range</span><span class="p">(</span>
+                <span class="n">offset</span><span class="o">=</span><span class="n">offset</span><span class="p">,</span>
+                <span class="n">length</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">exit_planes_shape</span><span class="p">)</span>
+                <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">scan</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+                <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">ctf</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">),</span>
+            <span class="p">)</span>
+
+            <span class="c1"># each task runs one multislice, which yields every exit plane</span>
+            <span class="n">chunks</span> <span class="o">+=</span> <span class="n">exit_planes_shape</span> <span class="o">+</span> <span class="n">ctf</span><span class="o">.</span><span class="n">ensemble_shape</span> <span class="o">+</span> <span class="n">scan</span><span class="o">.</span><span class="n">shape</span>
 
             <span class="n">arrays</span> <span class="o">=</span> <span class="n">blocks</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_lazy_build_s_matrix_detect</span><span class="p">,</span>
@@ -2959,6 +3161,7 @@
                 <span class="n">scan</span><span class="o">=</span><span class="n">scan</span><span class="p">,</span>
                 <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
                 <span class="n">detectors</span><span class="o">=</span><span class="n">detectors</span><span class="p">,</span>
+                <span class="n">max_batch_multislice</span><span class="o">=</span><span class="n">max_batch_multislice</span><span class="p">,</span>
                 <span class="n">meta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">),</span>
             <span class="p">)</span>
 
@@ -2968,22 +3171,25 @@
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">potential</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">extra_axes_metadata</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">potential</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span>
 
-            <span class="n">extra_axes_metadata</span> <span class="o">=</span> <span class="n">extra_axes_metadata</span> <span class="o">+</span> <span class="n">ctf</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span>
+            <span class="n">extra_axes_metadata</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">extra_axes_metadata</span> <span class="o">+</span> <span class="n">exit_planes_metadata</span> <span class="o">+</span> <span class="n">ctf</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span>
+            <span class="p">)</span>
 
             <span class="n">measurements</span> <span class="o">=</span> <span class="n">_finalize_lazy_measurements</span><span class="p">(</span>
                 <span class="n">arrays</span><span class="p">,</span> <span class="n">waves</span><span class="p">,</span> <span class="n">detectors</span><span class="p">,</span> <span class="n">extra_axes_metadata</span>
             <span class="p">)</span>
 
-            <span class="k">return</span> <span class="n">_wrap_measurements</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">_squeezed</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span>
 
         <span class="n">s_matrix_array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">max_batch</span><span class="o">=</span><span class="n">max_batch_multislice</span><span class="p">,</span> <span class="n">lazy</span><span class="o">=</span><span class="n">lazy</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">s_matrix_array</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span>
+        <span class="n">measurements</span> <span class="o">=</span> <span class="n">s_matrix_array</span><span class="o">.</span><span class="n">_reduce</span><span class="p">(</span>
             <span class="n">scan</span><span class="o">=</span><span class="n">scan</span><span class="p">,</span>
             <span class="n">detectors</span><span class="o">=</span><span class="n">detectors</span><span class="p">,</span>
             <span class="n">reduction_scheme</span><span class="o">=</span><span class="n">reduction_scheme</span><span class="p">,</span>
             <span class="n">max_batch_reduction</span><span class="o">=</span><span class="n">max_batch_reduction</span><span class="p">,</span>
             <span class="n">ctf</span><span class="o">=</span><span class="n">ctf</span><span class="p">,</span>
-        <span class="p">)</span></div>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">_squeezed</span><span class="p">(</span><span class="n">measurements</span><span class="p">)</span></div>
 </div>
 
 </pre></div>
@@ -3027,7 +3233,7 @@
   <div class="footer-item">
     
 <div class="extra_footer">
-  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.11.</p>
+  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.12.</p>
 </div>
   </div>
   

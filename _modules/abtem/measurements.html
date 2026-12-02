@@ -35,7 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-thebe.css?v=4fa983c6" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
@@ -54,7 +54,7 @@
     <script>let toggleOpenOnPrint = 'true';</script>
     <script src="../../_static/togglebutton.js?v=b8b12719"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
-    <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
     <script>const THEBE_JS_URL = "https://unpkg.com/thebe@0.8.2/lib/index.js"; const thebe_selector = ".thebe,.cell"; const thebe_selector_input = "pre"; const thebe_selector_output = ".output, .cell_output"</script>
     <script async="async" src="../../_static/sphinx-thebe.js?v=c100c467"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
@@ -781,13 +781,14 @@
     <span class="n">is_broadcastable</span><span class="p">,</span>
     <span class="n">label_to_index</span><span class="p">,</span>
     <span class="n">number_to_tuple</span><span class="p">,</span>
+    <span class="n">safe_ceiling_int</span><span class="p">,</span>
     <span class="n">safe_floor_int</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="c1"># from abtem.distributions import BaseDistribution</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.noise</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoiseTransform</span><span class="p">,</span> <span class="n">ScanNoiseTransform</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.visualize.artists</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinesArtist</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.visualize.visualizations</span><span class="w"> </span><span class="kn">import</span> <span class="n">Visualization</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.visualize.visualizations</span><span class="w"> </span><span class="kn">import</span> <span class="n">Visualization</span><span class="p">,</span> <span class="n">_validate_axes_types</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.visualize.widgets</span><span class="w"> </span><span class="kn">import</span> <span class="n">ImageGUI</span><span class="p">,</span> <span class="n">LinesGUI</span><span class="p">,</span> <span class="n">ScatterGUI</span>
 
 <span class="n">interpolate_bilinear_cuda</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1047,6 +1048,23 @@
                 <span class="n">result</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">x</span><span class="p">]</span> <span class="o">+=</span> <span class="n">array</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_cupy_double_precision</span><span class="p">(</span><span class="n">array</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Return a CuPy map_coordinates input in double precision.</span>
+
+<span class="sd">    cupyx's map_coordinates computes in the precision of its input. For a</span>
+<span class="sd">    single-precision input, CuPy 14.1 and later take the starting index from</span>
+<span class="sd">    floor((float)c) but the weights from floor(c) on the coordinate's own</span>
+<span class="sd">    dtype, so a float64 coordinate just below an integer, k - 1e-12, gives the</span>
+<span class="sd">    value at node k + 1. A double-precision input makes the prefilter, the index</span>
+<span class="sd">    and the weights float64; the output keeps the caller's dtype. SciPy computes</span>
+<span class="sd">    in float64 throughout and is left alone.</span>
+<span class="sd">    """</span>
+    <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">cp</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">xp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">cp</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">array</span>
+    <span class="k">return</span> <span class="n">array</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">xp</span><span class="o">.</span><span class="n">promote_types</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">xp</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_interpolate_stack</span><span class="p">(</span>
     <span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">positions</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">order</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span>
 <span class="p">):</span>
@@ -1078,7 +1096,8 @@
     <span class="n">output</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">positions</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
 
     <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
-        <span class="n">map_coordinates</span><span class="p">(</span><span class="n">array</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">positions</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="n">output</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">member</span> <span class="o">=</span> <span class="n">_cupy_double_precision</span><span class="p">(</span><span class="n">array</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+        <span class="n">map_coordinates</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="n">positions</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">output</span><span class="o">=</span><span class="n">output</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="n">output</span> <span class="o">=</span> <span class="n">output</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">old_shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="n">positions_shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">output</span>
@@ -1396,20 +1415,12 @@
             <span class="s2">"Provide one of 'dose_per_area' or 'total_dose'."</span>
         <span class="p">)</span>
 
-        <span class="k">if</span> <span class="p">(</span><span class="n">dose_per_area</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">total_dose</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="c1"># exactly one of the two: with neither, the dose would be NaN</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">dose_per_area</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="n">total_dose</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">wrong_dose_error</span>
 
-        <span class="k">if</span> <span class="n">dose_per_area</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">total_dose</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">dose_per_area</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">total_dose</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_area_per_pixel</span> <span class="o">*</span> <span class="n">dose_per_area</span>
-        <span class="k">elif</span> <span class="n">total_dose</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">pass</span>
-
-        <span class="k">elif</span> <span class="n">total_dose</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">dose_per_area</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">wrong_dose_error</span>
-
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">wrong_dose_error</span>
 
         <span class="n">total_dose</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">total_dose</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
 
@@ -1721,6 +1732,20 @@
 
         <span class="n">artist_type</span> <span class="o">=</span> <span class="n">LinesArtist</span>
 
+        <span class="c1"># A measurement without base axes is plotted along one of its ensemble axes,</span>
+        <span class="c1"># which is overlaid: by default the last one that is not exploded.</span>
+        <span class="n">overlaid</span><span class="p">,</span> <span class="n">exploded</span> <span class="o">=</span> <span class="n">_validate_axes_types</span><span class="p">(</span>
+            <span class="n">overlay</span><span class="p">,</span> <span class="n">explode</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">overlaid</span><span class="p">:</span>
+            <span class="n">free</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">))</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">exploded</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">free</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"every ensemble axis is exploded, so none is left to plot along; "</span>
+                    <span class="s2">"leave one out of `explode`"</span>
+                <span class="p">)</span>
+            <span class="n">overlay</span> <span class="o">=</span> <span class="p">(</span><span class="n">free</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],)</span>
+
         <span class="n">visualization</span> <span class="o">=</span> <span class="n">Visualization</span><span class="p">(</span>
             <span class="n">measurement</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span>
             <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span>
@@ -1735,6 +1760,7 @@
             <span class="n">figsize</span><span class="o">=</span><span class="n">figsize</span><span class="p">,</span>
             <span class="c1"># interact=interact,</span>
             <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
+            <span class="n">units</span><span class="o">=</span><span class="n">units</span><span class="p">,</span>
             <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
         <span class="p">)</span>
 
@@ -1859,8 +1885,10 @@
         <span class="k">if</span> <span class="n">margin</span> <span class="o">!=</span> <span class="mf">0.0</span><span class="p">:</span>
             <span class="n">scan</span><span class="o">.</span><span class="n">add_margin</span><span class="p">(</span><span class="n">margin</span><span class="p">)</span>
 
+        <span class="c1"># In float64 whatever the configured precision: positions rounded to</span>
+        <span class="c1"># float32 are off by up to 3.8e-5 pixels near 100 Å at 0.1 Å sampling.</span>
         <span class="n">positions</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
-            <span class="p">(</span><span class="n">scan</span><span class="o">.</span><span class="n">get_positions</span><span class="p">(</span><span class="n">lazy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">offset</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampling</span>
+            <span class="p">(</span><span class="n">scan</span><span class="o">.</span><span class="n">_positions</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">offset</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampling</span>
         <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">width</span><span class="p">:</span>
@@ -2348,9 +2376,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_is_complex</span><span class="p">()</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
             <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">)</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">rechunk</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">],),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],))</span>
-            <span class="p">)</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">array</span>
             <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                 <span class="n">_integrate_gradient_2d</span><span class="p">,</span>
                 <span class="n">sampling</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sampling</span><span class="p">,</span>
@@ -2510,9 +2536,7 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">()</span>
 
         <span class="k">if</span> <span class="n">gpts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">sampling</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">sampling</span><span class="p">):</span>
-                <span class="n">sampling</span> <span class="o">=</span> <span class="p">(</span><span class="n">sampling</span><span class="p">,)</span> <span class="o">*</span> <span class="mi">2</span>
-            <span class="n">gpts</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">l</span> <span class="o">/</span> <span class="n">d</span><span class="p">))</span> <span class="k">for</span> <span class="n">d</span><span class="p">,</span> <span class="n">l</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">sampling</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">extent</span><span class="p">))</span>
+            <span class="n">gpts</span> <span class="o">=</span> <span class="n">_image_resampling_gpts</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">extent</span><span class="p">,</span> <span class="n">sampling</span><span class="p">)</span>
 
         <span class="k">elif</span> <span class="n">gpts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">gpts</span><span class="p">):</span>
@@ -2529,15 +2553,13 @@
 
         <span class="n">array</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">rechunk</span><span class="p">(</span>
-                <span class="n">chunks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">],),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],))</span>
-            <span class="p">)</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">array</span>
             <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"fft"</span><span class="p">:</span>
                 <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                     <span class="n">fft_interpolate</span><span class="p">,</span>
                     <span class="n">new_shape</span><span class="o">=</span><span class="n">gpts</span><span class="p">,</span>
                     <span class="n">normalization</span><span class="o">=</span><span class="n">normalization</span><span class="p">,</span>
-                    <span class="n">chunks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="n">gpts</span><span class="p">[</span><span class="mi">0</span><span class="p">],),</span> <span class="p">(</span><span class="n">gpts</span><span class="p">[</span><span class="mi">1</span><span class="p">],)),</span>
+                    <span class="n">chunks</span><span class="o">=</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="n">gpts</span><span class="p">[</span><span class="mi">0</span><span class="p">],),</span> <span class="p">(</span><span class="n">gpts</span><span class="p">[</span><span class="mi">1</span><span class="p">],)),</span>
                     <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
                 <span class="p">)</span>
 
@@ -2549,7 +2571,7 @@
                     <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">,</span>
                     <span class="n">cval</span><span class="o">=</span><span class="n">cval</span><span class="p">,</span>
                     <span class="n">pad_mode</span><span class="o">=</span><span class="n">boundary</span><span class="p">,</span>
-                    <span class="n">chunks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="n">gpts</span><span class="p">[</span><span class="mi">0</span><span class="p">],),</span> <span class="p">(</span><span class="n">gpts</span><span class="p">[</span><span class="mi">1</span><span class="p">],)),</span>
+                    <span class="n">chunks</span><span class="o">=</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="n">gpts</span><span class="p">[</span><span class="mi">0</span><span class="p">],),</span> <span class="p">(</span><span class="n">gpts</span><span class="p">[</span><span class="mi">1</span><span class="p">],)),</span>
                     <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
                 <span class="p">)</span>
 
@@ -2665,9 +2687,7 @@
         <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">rechunk</span><span class="p">(</span>
-                <span class="n">chunks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">],),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],))</span>
-            <span class="p">)</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">array</span>
             <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_diffractograms</span><span class="p">,</span> <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
             <span class="p">)</span>
@@ -2844,7 +2864,8 @@
         <span class="c1"># ("output must have complex dtype").</span>
         <span class="n">new_array</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">gpts</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">array</span><span class="p">)):</span>
-            <span class="n">map_coordinates</span><span class="p">(</span><span class="n">array</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">new_points</span><span class="p">,</span> <span class="n">new_array</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">)</span>
+            <span class="n">member</span> <span class="o">=</span> <span class="n">_cupy_double_precision</span><span class="p">(</span><span class="n">array</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+            <span class="n">map_coordinates</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="n">new_points</span><span class="p">,</span> <span class="n">new_array</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="n">new_array</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">old_shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">gpts</span><span class="p">,))</span>
 
@@ -2888,19 +2909,19 @@
             <span class="n">sampling</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sampling</span>
 
         <span class="k">if</span> <span class="n">gpts</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">gpts</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">extent</span> <span class="o">/</span> <span class="n">sampling</span><span class="p">))</span>
+            <span class="n">gpts</span> <span class="o">=</span> <span class="n">safe_ceiling_int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">extent</span> <span class="o">/</span> <span class="n">sampling</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">sampling</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">sampling</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">extent</span> <span class="o">/</span> <span class="n">gpts</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">rechunk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],),))</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">array</span>
             <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_interpolate</span><span class="p">,</span>
                 <span class="n">gpts</span><span class="o">=</span><span class="n">gpts</span><span class="p">,</span>
                 <span class="n">endpoint</span><span class="o">=</span><span class="n">endpoint</span><span class="p">,</span>
                 <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">,</span>
-                <span class="n">chunks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">gpts</span><span class="p">,),</span>
+                <span class="n">chunks</span><span class="o">=</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">gpts</span><span class="p">,),</span>
                 <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -2985,6 +3006,7 @@
             <span class="n">interactive</span><span class="o">=</span><span class="ow">not</span> <span class="n">interact</span> <span class="ow">and</span> <span class="n">display</span><span class="p">,</span>
             <span class="n">legend</span><span class="o">=</span><span class="n">legend</span><span class="p">,</span>
             <span class="n">common_scale</span><span class="o">=</span><span class="n">common_scale</span><span class="p">,</span>
+            <span class="n">units</span><span class="o">=</span><span class="n">units</span><span class="p">,</span>
             <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
         <span class="p">)</span>
 
@@ -3173,6 +3195,7 @@
     <span class="n">old_angular_sampling</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
     <span class="n">new_angular_sampling</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
     <span class="n">xp</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
     <span class="n">nodes</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">weights</span> <span class="o">=</span> <span class="p">[]</span>
@@ -3186,15 +3209,16 @@
         <span class="mi">1</span> <span class="o">/</span> <span class="n">new_angular_sampling</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">new_shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
     <span class="p">)</span>
 
+    <span class="c1"># In float64 on the host whatever `dtype`: a frequency n / 2 steps from zero</span>
+    <span class="c1"># rounded to float32 is off by about eps * n / 2 steps, and so is its weight.</span>
     <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">m</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">old_shape</span><span class="p">,</span> <span class="n">new_shape</span><span class="p">,</span> <span class="n">old_sampling</span><span class="p">,</span> <span class="n">new_sampling</span><span class="p">):</span>
-        <span class="n">k</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fftshift</span><span class="p">(</span><span class="n">xp</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fftfreq</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">xp</span><span class="o">.</span><span class="n">float32</span><span class="p">))</span>
-        <span class="n">k_new</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fftshift</span><span class="p">(</span><span class="n">xp</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fftfreq</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">xp</span><span class="o">.</span><span class="n">float32</span><span class="p">))</span>
-        <span class="n">distances</span> <span class="o">=</span> <span class="n">k_new</span><span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">-</span> <span class="n">k</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
-        <span class="n">distances</span><span class="p">[</span><span class="n">distances</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
-        <span class="n">w</span> <span class="o">=</span> <span class="n">distances</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">k</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">k</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="n">w</span><span class="p">[</span><span class="n">w</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
-        <span class="n">nodes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">distances</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-        <span class="n">weights</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fftshift</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fftfreq</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">r</span><span class="p">))</span>
+        <span class="n">k_new</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fftshift</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fftfreq</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">d</span><span class="p">))</span>
+        <span class="c1"># the node at or below each new frequency; node 0, weight 0 below the first</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">k_new</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">k_new</span> <span class="o">-</span> <span class="n">k</span><span class="p">[</span><span class="n">node</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">k</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">k</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">nodes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">node</span><span class="p">))</span>
+        <span class="n">weights</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">))</span>
 
     <span class="n">v</span><span class="p">,</span> <span class="n">u</span> <span class="o">=</span> <span class="n">nodes</span>
     <span class="n">vw</span><span class="p">,</span> <span class="n">uw</span> <span class="o">=</span> <span class="n">weights</span>
@@ -3315,6 +3339,16 @@
     <span class="k">return</span> <span class="n">y</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">B</span><span class="p">,</span> <span class="n">out_H</span><span class="p">,</span> <span class="n">out_W</span><span class="p">))</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_image_resampling_gpts</span><span class="p">(</span>
+    <span class="n">extent</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="n">sampling</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Grid points of images of `extent` [Å] interpolated to `sampling` [Å], as</span>
+<span class="sd">    `Images.interpolate` resamples them; the sampling becomes `extent / gpts`."""</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">sampling</span><span class="p">):</span>
+        <span class="n">sampling</span> <span class="o">=</span> <span class="p">(</span><span class="n">sampling</span><span class="p">,)</span> <span class="o">*</span> <span class="mi">2</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">safe_ceiling_int</span><span class="p">(</span><span class="n">e</span> <span class="o">/</span> <span class="n">d</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">sampling</span><span class="p">,</span> <span class="n">extent</span><span class="p">))</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_diffraction_pattern_resampling_gpts</span><span class="p">(</span>
     <span class="n">old_sampling</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
     <span class="n">old_gpts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
@@ -3328,6 +3362,8 @@
 
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sampling</span><span class="p">,</span> <span class="nb">float</span><span class="p">):</span>
             <span class="n">validated_sampling</span> <span class="o">=</span> <span class="p">(</span><span class="n">sampling</span><span class="p">,)</span> <span class="o">*</span> <span class="mi">2</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sampling</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">))</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">sampling</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">validated_sampling</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">sampling</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Invalid sampling."</span><span class="p">)</span>
 
@@ -3344,7 +3380,7 @@
             <span class="n">gpts</span> <span class="o">=</span> <span class="p">(</span><span class="n">gpts</span><span class="p">,)</span> <span class="o">*</span> <span class="mi">2</span>
 
         <span class="n">validated_sampling</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
-            <span class="n">d</span> <span class="o">*</span> <span class="n">old_n</span> <span class="o">/</span> <span class="n">new_n</span> <span class="k">for</span> <span class="n">d</span><span class="p">,</span> <span class="n">old_n</span><span class="p">,</span> <span class="n">new_n</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">sampling</span><span class="p">,</span> <span class="n">old_gpts</span><span class="p">,</span> <span class="n">gpts</span><span class="p">)</span>
+            <span class="n">d</span> <span class="o">*</span> <span class="n">old_n</span> <span class="o">/</span> <span class="n">new_n</span> <span class="k">for</span> <span class="n">d</span><span class="p">,</span> <span class="n">old_n</span><span class="p">,</span> <span class="n">new_n</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">old_sampling</span><span class="p">,</span> <span class="n">old_gpts</span><span class="p">,</span> <span class="n">gpts</span><span class="p">)</span>
         <span class="p">)</span>
 
     <span class="k">return</span> <span class="n">gpts</span><span class="p">,</span> <span class="n">validated_sampling</span>
@@ -3537,6 +3573,40 @@
         <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.bloch.indexing</span><span class="w"> </span><span class="kn">import</span> <span class="n">index_diffraction_spots</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.bloch.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">filter_reciprocal_space_vectors</span>
 
+        <span class="c1"># bloch.indexing.index_diffraction_spots takes one orientation. The</span>
+        <span class="c1"># orientation matrices have the ensemble shape of the block (or length 1</span>
+        <span class="c1"># on an axis, or fewer leading axes) followed by two axes. Split along the</span>
+        <span class="c1"># first ensemble axis on which they vary and index each member with its</span>
+        <span class="c1"># own matrix, so its spots are filtered and assigned exactly as for that</span>
+        <span class="c1"># member indexed on its own.</span>
+        <span class="n">orientation_matrices</span> <span class="o">=</span> <span class="n">orientation_matrices</span><span class="p">[</span>
+            <span class="p">(</span><span class="kc">None</span><span class="p">,)</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">])</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">orientation_matrices</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]))</span>
+        <span class="p">]</span>
+        <span class="n">varying</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">orientation_matrices</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">])</span> <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">varying</span><span class="p">:</span>
+            <span class="n">axis</span> <span class="o">=</span> <span class="n">varying</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">take</span> <span class="o">=</span> <span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="kc">None</span><span class="p">),)</span> <span class="o">*</span> <span class="n">axis</span>
+            <span class="n">members</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="n">axis</span><span class="p">]):</span>
+                <span class="n">members</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">DiffractionPatterns</span><span class="o">.</span><span class="n">_index_diffraction_spots</span><span class="p">(</span>
+                        <span class="n">array</span><span class="o">=</span><span class="n">array</span><span class="p">[</span><span class="n">take</span> <span class="o">+</span> <span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="n">j</span><span class="p">,</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),)],</span>
+                        <span class="n">orientation_matrices</span><span class="o">=</span><span class="n">orientation_matrices</span><span class="p">[</span>
+                            <span class="n">take</span> <span class="o">+</span> <span class="p">(</span><span class="nb">slice</span><span class="p">(</span><span class="n">j</span><span class="p">,</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),)</span>
+                        <span class="p">],</span>
+                        <span class="n">hkl</span><span class="o">=</span><span class="n">hkl</span><span class="p">,</span>
+                        <span class="n">mask_all</span><span class="o">=</span><span class="n">mask_all</span><span class="p">,</span>
+                        <span class="n">sampling</span><span class="o">=</span><span class="n">sampling</span><span class="p">,</span>
+                        <span class="n">cell</span><span class="o">=</span><span class="n">cell</span><span class="p">,</span>
+                        <span class="n">sg_max</span><span class="o">=</span><span class="n">sg_max</span><span class="p">,</span>
+                        <span class="n">g_max</span><span class="o">=</span><span class="n">g_max</span><span class="p">,</span>
+                        <span class="n">centering</span><span class="o">=</span><span class="n">centering</span><span class="p">,</span>
+                        <span class="n">energy</span><span class="o">=</span><span class="n">energy</span><span class="p">,</span>
+                        <span class="n">radius</span><span class="o">=</span><span class="n">radius</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+            <span class="k">return</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">members</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">members</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">)</span>
+
         <span class="n">mask</span> <span class="o">=</span> <span class="n">filter_reciprocal_space_vectors</span><span class="p">(</span>
             <span class="n">hkl</span><span class="p">,</span>
             <span class="n">cell</span><span class="p">,</span>
@@ -3586,8 +3656,9 @@
 <span class="sd">            three floats (for orthorhombic unit cells).</span>
 <span class="sd">        orientation_matrices : np.ndarray, optional</span>
 <span class="sd">            Orientation matrices used for indexing the diffraction spots. The shape of</span>
-<span class="sd">            the orientation matrices must be broadcastable with the ensemble shape of</span>
-<span class="sd">            the diffraction patterns.</span>
+<span class="sd">            the orientation matrices, without the last two axes, must broadcast to the</span>
+<span class="sd">            ensemble shape of the diffraction patterns: each axis has length 1 or the</span>
+<span class="sd">            length of that ensemble axis. Each pattern is indexed with its own matrix.</span>
 <span class="sd">        sg_max : float, optional</span>
 <span class="sd">            Maximum excitation error [1/Å] of the indexed diffraction spots.</span>
 <span class="sd">            The default is estimated from the energy and `g_max`.</span>
@@ -3614,13 +3685,31 @@
         <span class="p">)</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.bloch.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">filter_reciprocal_space_vectors</span><span class="p">,</span> <span class="n">make_hkl_grid</span>
 
-        <span class="k">if</span> <span class="n">orientation_matrices</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_broadcastable</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">,</span> <span class="n">orientation_matrices</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>
-        <span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"The ensemble shape and the shape of the orientation matrices must be"</span>
-                <span class="s2">" broadcastable."</span>
-            <span class="p">)</span>
+        <span class="c1"># each pattern is indexed with one matrix: leading axes of length 1 beyond</span>
+        <span class="c1"># the ensemble are dropped, and an axis of the remaining ensemble shape is</span>
+        <span class="c1"># either 1 or as long as the matching ensemble axis</span>
+        <span class="k">if</span> <span class="n">orientation_matrices</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">n_extra</span> <span class="o">=</span> <span class="n">orientation_matrices</span><span class="o">.</span><span class="n">ndim</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">n_extra</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">n</span> <span class="o">!=</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">orientation_matrices</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="n">n_extra</span><span class="p">]):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="s2">"The orientation matrices have more ensemble axes than the "</span>
+                        <span class="s2">"diffraction patterns, and the extra leading axes are not of "</span>
+                        <span class="s2">"length 1: the ensemble shape of the matrices is "</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">orientation_matrices</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span><span class="si">}</span><span class="s2">, that of the patterns is "</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="si">}</span><span class="s2">."</span>
+                    <span class="p">)</span>
+                <span class="n">orientation_matrices</span> <span class="o">=</span> <span class="n">orientation_matrices</span><span class="p">[(</span><span class="mi">0</span><span class="p">,)</span> <span class="o">*</span> <span class="n">n_extra</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+                <span class="n">m</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">orientation_matrices</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">3</span><span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+                <span class="p">)</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"Every axis of the orientation matrices' ensemble shape must have"</span>
+                    <span class="s2">" length 1 or the length of the matching ensemble axis."</span>
+                <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">energy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">energy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_from_metadata</span><span class="p">(</span><span class="s2">"energy"</span><span class="p">)</span>
@@ -3649,6 +3738,7 @@
         <span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">array</span>
             <span class="n">orientation_matrices</span> <span class="o">=</span> <span class="n">orientation_matrices</span><span class="p">[</span>
                 <span class="p">(</span><span class="kc">None</span><span class="p">,)</span>
                 <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">])</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">orientation_matrices</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]))</span>
@@ -3656,7 +3746,7 @@
 
             <span class="n">chunks</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
                 <span class="n">c</span> <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="nb">sum</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">else</span> <span class="mi">1</span>
-                <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">orientation_matrices</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">])</span>
+                <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">orientation_matrices</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">])</span>
             <span class="p">)</span>
 
             <span class="n">lazy_orientation_matrices</span> <span class="o">=</span> <span class="n">da</span><span class="o">.</span><span class="n">from_array</span><span class="p">(</span>
@@ -3665,7 +3755,7 @@
 
             <span class="n">intensities</span> <span class="o">=</span> <span class="n">da</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_index_diffraction_spots</span><span class="p">,</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">,</span>
+                <span class="n">array</span><span class="p">,</span>
                 <span class="n">lazy_orientation_matrices</span><span class="p">,</span>
                 <span class="n">hkl</span><span class="o">=</span><span class="n">hkl</span><span class="p">,</span>
                 <span class="n">mask_all</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span>
@@ -3677,7 +3767,7 @@
                 <span class="n">energy</span><span class="o">=</span><span class="n">energy</span><span class="p">,</span>
                 <span class="n">radius</span><span class="o">=</span><span class="n">radius</span><span class="p">,</span>
                 <span class="n">drop_axis</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
-                <span class="n">chunks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">mask</span><span class="o">.</span><span class="n">sum</span><span class="p">(),),</span>
+                <span class="n">chunks</span><span class="o">=</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">mask</span><span class="o">.</span><span class="n">sum</span><span class="p">(),),</span>
                 <span class="n">meta</span><span class="o">=</span><span class="n">get_array_module</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">)</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -3817,8 +3907,14 @@
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_batch_interpolate_bilinear</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">new_sampling</span><span class="p">,</span> <span class="n">sampling</span><span class="p">,</span> <span class="n">new_gpts</span><span class="p">):</span>
         <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">issubdtype</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inexact</span><span class="p">):</span>
+            <span class="n">dtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span><span class="o">.</span><span class="n">dtype</span>  <span class="c1"># real, also for complex patterns</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># counts are interpolated in the configured precision</span>
+            <span class="n">dtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
         <span class="n">v</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">vw</span><span class="p">,</span> <span class="n">uw</span> <span class="o">=</span> <span class="n">_fourier_space_bilinear_nodes_and_weight</span><span class="p">(</span>
-            <span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:],</span> <span class="n">new_gpts</span><span class="p">,</span> <span class="n">sampling</span><span class="p">,</span> <span class="n">new_sampling</span><span class="p">,</span> <span class="n">xp</span>
+            <span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:],</span> <span class="n">new_gpts</span><span class="p">,</span> <span class="n">sampling</span><span class="p">,</span> <span class="n">new_sampling</span><span class="p">,</span> <span class="n">xp</span><span class="p">,</span> <span class="n">dtype</span>
         <span class="p">)</span>
 
         <span class="n">old_shape</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span>
@@ -3840,11 +3936,15 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">interpolate</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">sampling</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">gpts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">gpts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Interpolate diffraction pattern(s) producing equivalent pattern(s) with a</span>
-<span class="sd">        different sampling.</span>
+<span class="sd">        different sampling. A sampling finer than that of the diffraction patterns, or</span>
+<span class="sd">        more `gpts`, is accepted: the interpolation is bilinear and adds no angular</span>
+<span class="sd">        resolution, and the new frequencies outside the range of the patterns'</span>
+<span class="sd">        frequencies (a pixel or two at the ends of each axis) take the value of the</span>
+<span class="sd">        nearest edge pixel, up to the renormalisation that keeps the sums.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -3853,7 +3953,7 @@
 <span class="sd">            If a single value, the same sampling is used for both axes. If 'uniform',</span>
 <span class="sd">            the diffraction patterns are down-sampled along the axis with the smallest</span>
 <span class="sd">            pixel size such that the sampling is uniform.</span>
-<span class="sd">        gpts : tuple of int</span>
+<span class="sd">        gpts : int or tuple of int</span>
 <span class="sd">            Number of grid points of the diffraction patterns after interpolation in</span>
 <span class="sd">            `x` and `y`.</span>
 <span class="sd">            Do not use if 'sampling' is used.</span>
@@ -3869,12 +3969,13 @@
         <span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">array</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_batch_interpolate_bilinear</span><span class="p">,</span>
                 <span class="n">sampling</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sampling</span><span class="p">,</span>
                 <span class="n">new_sampling</span><span class="o">=</span><span class="n">sampling</span><span class="p">,</span>
                 <span class="n">new_gpts</span><span class="o">=</span><span class="n">gpts</span><span class="p">,</span>
-                <span class="n">chunks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="n">gpts</span><span class="p">[</span><span class="mi">0</span><span class="p">],),</span> <span class="p">(</span><span class="n">gpts</span><span class="p">[</span><span class="mi">1</span><span class="p">],)),</span>
+                <span class="n">chunks</span><span class="o">=</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="n">gpts</span><span class="p">[</span><span class="mi">0</span><span class="p">],),</span> <span class="p">(</span><span class="n">gpts</span><span class="p">[</span><span class="mi">1</span><span class="p">],)),</span>
                 <span class="c1"># explicit: inference calls the function on a zero-size block,</span>
                 <span class="c1"># which it cannot interpolate, and would fall back to a NumPy</span>
                 <span class="c1"># meta, so a CuPy result would report its device as "cpu"</span>
@@ -4088,10 +4189,21 @@
 <span class="sd">        -------</span>
 <span class="sd">        polar_measurements : PolarMeasurements</span>
 <span class="sd">            The polar measurements.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        TypeError</span>
+<span class="sd">            If the diffraction patterns are complex.</span>
 <span class="sd">        """</span>
 
         <span class="k">if</span> <span class="n">nbins_radial</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">nbins_azimuthal</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"number of bins must be greater than zero"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">iscomplexobj</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                <span class="s2">"polar binning of complex diffraction patterns is not supported, "</span>
+                <span class="s2">"bin their `.intensity()` instead"</span>
+            <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">outer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">outer</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_angles</span><span class="p">)</span>
@@ -4179,6 +4291,11 @@
 <span class="sd">        -------</span>
 <span class="sd">        radially_binned_measurement : PolarMeasurements</span>
 <span class="sd">            Radially binned polar measurement(s).</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        TypeError</span>
+<span class="sd">            If the diffraction patterns are complex.</span>
 <span class="sd">        """</span>
 
         <span class="k">if</span> <span class="n">outer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -4422,7 +4539,7 @@
         <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_bandlimit</span><span class="p">,</span>
                 <span class="n">inner</span><span class="o">=</span><span class="n">inner</span><span class="p">,</span>
                 <span class="n">outer</span><span class="o">=</span><span class="n">outer</span><span class="p">,</span>
@@ -4501,11 +4618,12 @@
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
             <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">)</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">array</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_crop</span><span class="p">,</span>
                 <span class="n">gpts</span><span class="o">=</span><span class="n">gpts</span><span class="p">,</span>
                 <span class="n">fftshift</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">fftshift</span><span class="p">,</span>
-                <span class="n">chunks</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="n">gpts</span><span class="p">,</span>
+                <span class="n">chunks</span><span class="o">=</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="n">gpts</span><span class="p">,</span>
                 <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -4529,7 +4647,10 @@
 
         <span class="c1"># Broadcast rather than meshgrid, which not every array module has.</span>
         <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="p">(</span><span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">angular_coordinates</span><span class="p">)</span>
-        <span class="n">r</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">x</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="n">y</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="c1"># float64: CuPy before 14.0 subtracts a numpy.float64 bin centre from float32</span>
+        <span class="c1"># radii in float32 (NumPy promotes), which moves pixels across a 'step' bin</span>
+        <span class="c1"># edge.</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">x</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">+</span> <span class="n">y</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
 
         <span class="n">centers</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">max_angle</span><span class="p">,</span> <span class="n">radial_sampling</span><span class="p">)</span>
 
@@ -4763,19 +4884,19 @@
     <span class="k">return</span> <span class="n">array</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_polar_bins_to_grid</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">regions</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_polar_bins_to_grid</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">regions</span><span class="p">,</span> <span class="n">real_dtype</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Place polar-bin values (..., nbins_radial, nbins_azimuthal) on a regular grid.</span>
 
 <span class="sd">    ``regions`` labels each grid pixel with its flat bin index (radial major, as</span>
 <span class="sd">    from ``_polar_detector_bins``), or a negative value outside every bin, which</span>
-<span class="sd">    becomes NaN. Gathers with the array's own module, so it works for NumPy and</span>
-<span class="sd">    CuPy, and per block of a dask array.</span>
+<span class="sd">    becomes NaN. The result has the real dtype ``real_dtype``. Gathers with the</span>
+<span class="sd">    array's own module, so it works for NumPy and CuPy, and per block of a dask array.</span>
 <span class="sd">    """</span>
     <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
     <span class="n">flat</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,))</span>
     <span class="n">labels</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">regions</span><span class="p">)</span>
-    <span class="n">gathered</span> <span class="o">=</span> <span class="n">flat</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">xp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="mi">0</span><span class="p">)]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">xp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">labels</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span> <span class="n">gathered</span><span class="p">)</span>
+    <span class="n">gathered</span> <span class="o">=</span> <span class="n">flat</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">xp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="mi">0</span><span class="p">)]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">real_dtype</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">xp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">labels</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">real_dtype</span><span class="o">.</span><span class="n">type</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span> <span class="n">gathered</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="PolarMeasurements">
@@ -5160,7 +5281,9 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        diffraction_patterns : DiffractionPatterns</span>
-<span class="sd">            The diffraction patterns discretized from the polar measurements.</span>
+<span class="sd">            The diffraction patterns discretized from the polar measurements, in the</span>
+<span class="sd">            real precision of the polar bins (the configured precision for integer</span>
+<span class="sd">            counts). Pixels outside every bin are NaN.</span>
 <span class="sd">        """</span>
 
         <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isscalar</span><span class="p">(</span><span class="n">gpts</span><span class="p">):</span>
@@ -5189,19 +5312,27 @@
             <span class="n">return_indices</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="p">)</span>
 
+        <span class="c1"># The real precision of the bins; counts get the configured precision, which</span>
+        <span class="c1"># holds the NaN outside the bins.</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">issubdtype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">):</span>
+            <span class="n">dtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">dtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span><span class="o">.</span><span class="n">dtype</span>
+
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
             <span class="c1"># per block, over whole polar bins, so the graph runs once and the</span>
             <span class="c1"># result stays lazy</span>
-            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">rechunk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">array</span>
             <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
             <span class="n">new_array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">map_blocks</span><span class="p">(</span>
                 <span class="n">_polar_bins_to_grid</span><span class="p">,</span>
                 <span class="n">regions</span><span class="o">=</span><span class="n">regions</span><span class="p">,</span>
+                <span class="n">real_dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span>
                 <span class="n">chunks</span><span class="o">=</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="p">((</span><span class="n">regions</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],),</span> <span class="p">(</span><span class="n">regions</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],)),</span>
-                <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span>
+                <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">new_array</span> <span class="o">=</span> <span class="n">_polar_bins_to_grid</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">,</span> <span class="n">regions</span><span class="p">)</span>
+            <span class="n">new_array</span> <span class="o">=</span> <span class="n">_polar_bins_to_grid</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">,</span> <span class="n">regions</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
 
         <span class="n">wavelength</span> <span class="o">=</span> <span class="n">energy2wavelength</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_get_from_metadata</span><span class="p">(</span><span class="s2">"energy"</span><span class="p">))</span>
         <span class="n">sampling</span> <span class="o">=</span> <span class="p">(</span>
@@ -5571,16 +5702,23 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_reciprocal_lattice_vectors</span> <span class="o">=</span> <span class="n">reciprocal_lattice_vectors</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_replace_array</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">array</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_replace_array</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+        <span class="c1"># an alias of the array, kept in step with it</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_intensities</span> <span class="o">=</span> <span class="n">array</span>
+
 <div class="viewcode-block" id="IndexedDiffractionPatterns.from_array_and_metadata">
 <a class="viewcode-back" href="../../reference/api/_autosummary/abtem.measurements.IndexedDiffractionPatterns.html#abtem.measurements.IndexedDiffractionPatterns.from_array_and_metadata">[docs]</a>
+    <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">from_array_and_metadata</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">axes_metadata</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">AxisMetadata</span><span class="p">],</span> <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">axes_metadata</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">AxisMetadata</span><span class="p">],</span> <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BaseMeasurements</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span></div>
 
 
+    <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_area_per_pixel</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Cannot infer pixel area for indexed diffraction patterns."</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">base_axes_metadata</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">AxisMetadata</span><span class="p">]:</span>
@@ -5873,14 +6011,8 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">c</span> <span class="o">=</span> <span class="n">intensities_dict</span><span class="p">[</span><span class="n">spot</span><span class="p">]</span>
 
-        <span class="n">intensities</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">intensities</span> <span class="o">/</span> <span class="n">c</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span>
-            <span class="n">intensities</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">miller_indices</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">positions</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span>
-            <span class="n">ensemble_axes_metadata</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span><span class="p">,</span>
-            <span class="n">metadata</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_metadata</span><span class="p">,</span>
-        <span class="p">)</span></div>
+        <span class="n">kwargs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_copy_kwargs</span><span class="p">(</span><span class="n">exclude</span><span class="o">=</span><span class="p">(</span><span class="s2">"array"</span><span class="p">,))</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span><span class="n">array</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">intensities</span> <span class="o">/</span> <span class="n">c</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="IndexedDiffractionPatterns.to_data_array">
@@ -6264,7 +6396,7 @@
   <div class="footer-item">
     
 <div class="extra_footer">
-  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.11.</p>
+  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.12.</p>
 </div>
   </div>
   

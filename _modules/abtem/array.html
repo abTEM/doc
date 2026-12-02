@@ -35,7 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-thebe.css?v=4fa983c6" />
-    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
   
   <!-- So that users can add custom icons -->
   <script defer src="../../_static/scripts/fontawesome.js?digest=55c26ed414f5f8a31ebb"></script>
@@ -54,7 +54,7 @@
     <script>let toggleOpenOnPrint = 'true';</script>
     <script src="../../_static/togglebutton.js?v=b8b12719"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
-    <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
     <script>const THEBE_JS_URL = "https://unpkg.com/thebe@0.8.2/lib/index.js"; const thebe_selector = ".thebe,.cell"; const thebe_selector_input = "pre"; const thebe_selector_output = ".output, .cell_output"</script>
     <script async="async" src="../../_static/sphinx-thebe.js?v=c100c467"></script>
     <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
@@ -727,6 +727,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numbers</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">operator</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABCMeta</span><span class="p">,</span> <span class="n">abstractmethod</span>
@@ -761,6 +762,7 @@
     <span class="n">LinearAxis</span><span class="p">,</span>
     <span class="n">OrdinalAxis</span><span class="p">,</span>
     <span class="n">UnknownAxis</span><span class="p">,</span>
+    <span class="n">_index_ensemble_axis</span><span class="p">,</span>
     <span class="n">_normalized_axis_weights</span><span class="p">,</span>
     <span class="n">axis_from_dict</span><span class="p">,</span>
     <span class="n">axis_to_dict</span><span class="p">,</span>
@@ -784,6 +786,7 @@
     <span class="n">itemset</span><span class="p">,</span>
     <span class="n">normalize_axes</span><span class="p">,</span>
     <span class="n">number_to_tuple</span><span class="p">,</span>
+    <span class="n">safe_equality</span><span class="p">,</span>
     <span class="n">tuple_range</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.transform</span><span class="w"> </span><span class="kn">import</span> <span class="n">TransformFromFunc</span>
@@ -824,6 +827,23 @@
 <span class="n">ArrayItemType</span> <span class="o">=</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">slice</span><span class="p">,</span> <span class="nb">list</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_auto_ensemble_chunks</span><span class="p">(</span><span class="n">n_ensemble</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_base</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Chunks that let dask choose the size of the ensemble chunks and keep each</span>
+<span class="sd">    base array (the grid of a wave function or an image) in one chunk."""</span>
+    <span class="k">return</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,)</span> <span class="o">*</span> <span class="n">n_ensemble</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,)</span> <span class="o">*</span> <span class="n">n_base</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_axis_origin</span><span class="p">(</span><span class="n">axis</span><span class="p">:</span> <span class="n">AxisMetadata</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The coordinate of the first sample of an axis for the exports, which describe</span>
+<span class="sd">    an axis by an origin and a sampling.</span>
+
+<span class="sd">    An unshifted reciprocal axis starts at zero frequency, whereas its `offset` is that</span>
+<span class="sd">    of the centred grid."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="s2">"fftshift"</span><span class="p">,</span> <span class="kc">True</span><span class="p">):</span>
+        <span class="k">return</span> <span class="mf">0.0</span>
+    <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="s2">"offset"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_to_hyperspy_axes_metadata</span><span class="p">(</span>
     <span class="n">axes_metadata</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">AxisMetadata</span><span class="p">],</span> <span class="n">shape</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
 <span class="p">):</span>
@@ -837,7 +857,7 @@
 
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metadata</span><span class="p">,</span> <span class="n">LinearAxis</span><span class="p">):</span>
             <span class="n">hyperspy_axis</span><span class="p">[</span><span class="s2">"scale"</span><span class="p">]</span> <span class="o">=</span> <span class="n">metadata</span><span class="o">.</span><span class="n">sampling</span>
-            <span class="n">hyperspy_axis</span><span class="p">[</span><span class="s2">"offset"</span><span class="p">]</span> <span class="o">=</span> <span class="n">metadata</span><span class="o">.</span><span class="n">offset</span>
+            <span class="n">hyperspy_axis</span><span class="p">[</span><span class="s2">"offset"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_axis_origin</span><span class="p">(</span><span class="n">metadata</span><span class="p">)</span>
             <span class="n">hyperspy_axis</span><span class="p">[</span><span class="s2">"units"</span><span class="p">]</span> <span class="o">=</span> <span class="n">metadata</span><span class="o">.</span><span class="n">units</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">metadata</span><span class="p">,</span> <span class="n">OrdinalAxis</span><span class="p">):</span>
             <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Number</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">metadata</span><span class="o">.</span><span class="n">values</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
@@ -1381,7 +1401,7 @@
         <span class="n">arrays</span> <span class="o">=</span> <span class="n">dask</span><span class="o">.</span><span class="n">compute</span><span class="p">([</span><span class="n">wrapper</span><span class="o">.</span><span class="n">array</span> <span class="k">for</span> <span class="n">wrapper</span> <span class="ow">in</span> <span class="n">array_objects</span><span class="p">],</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="k">for</span> <span class="n">array</span><span class="p">,</span> <span class="n">wrapper</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">arrays</span><span class="p">,</span> <span class="n">array_objects</span><span class="p">):</span>
-        <span class="n">wrapper</span><span class="o">.</span><span class="n">_array</span> <span class="o">=</span> <span class="n">array</span>
+        <span class="n">wrapper</span><span class="o">.</span><span class="n">_replace_array</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
 
     <span class="n">profilers</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">profiler</span><span class="p">,</span> <span class="n">resource_profiler</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
 
@@ -1686,6 +1706,12 @@
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span> <span class="o">!=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">da</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Array</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Type of array must match type of object."</span><span class="p">)</span>
 
+        <span class="bp">self</span><span class="o">.</span><span class="n">_replace_array</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_replace_array</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="n">da</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Array</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Replace the array in place; `compute` and the `array` setter go through</span>
+<span class="sd">        here. A subclass that derives state from the array in `__init__` overrides</span>
+<span class="sd">        this to derive it again from the new array."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_array</span> <span class="o">=</span> <span class="n">array</span>
 
     <span class="nd">@property</span>
@@ -2194,14 +2220,18 @@
         <span class="n">expanded_axes_metadatas</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">axis_metadata</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">for</span> <span class="n">axis_metadata</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span>
         <span class="p">]</span>
+        <span class="n">expanded_shape</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">items</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">item</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">expanded_axes_metadatas</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">UnknownAxis</span><span class="p">())</span>
+                <span class="n">expanded_shape</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 
         <span class="n">metadata</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="n">axes_metadata</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">last_indexed</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">for</span> <span class="n">item</span><span class="p">,</span> <span class="n">expanded_axes_metadata</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">expanded_axes_metadatas</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">item</span><span class="p">,</span> <span class="n">expanded_axes_metadata</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+            <span class="n">items</span><span class="p">,</span> <span class="n">expanded_axes_metadatas</span><span class="p">,</span> <span class="n">expanded_shape</span>
+        <span class="p">):</span>
             <span class="n">last_indexed</span> <span class="o">+=</span> <span class="mi">1</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">Number</span><span class="p">):</span>
                 <span class="n">metadata</span> <span class="o">=</span> <span class="p">{</span>
@@ -2209,10 +2239,7 @@
                     <span class="o">**</span><span class="n">expanded_axes_metadata</span><span class="o">.</span><span class="n">item_metadata</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">metadata</span><span class="p">),</span>
                 <span class="p">}</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="k">try</span><span class="p">:</span>
-                    <span class="n">axes_metadata</span> <span class="o">+=</span> <span class="p">[</span><span class="n">expanded_axes_metadata</span><span class="p">[</span><span class="n">item</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()]</span>
-                <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
-                    <span class="n">axes_metadata</span> <span class="o">+=</span> <span class="p">[</span><span class="n">expanded_axes_metadata</span><span class="o">.</span><span class="n">copy</span><span class="p">()]</span>
+                <span class="n">axes_metadata</span> <span class="o">+=</span> <span class="p">[</span><span class="n">_index_ensemble_axis</span><span class="p">(</span><span class="n">expanded_axes_metadata</span><span class="p">,</span> <span class="n">item</span><span class="p">,</span> <span class="n">n</span><span class="p">)]</span>
 
         <span class="n">axes_metadata</span> <span class="o">+=</span> <span class="n">expanded_axes_metadatas</span><span class="p">[</span><span class="n">last_indexed</span><span class="p">:]</span>
         <span class="k">return</span> <span class="n">axes_metadata</span><span class="p">,</span> <span class="n">metadata</span>
@@ -2371,7 +2398,9 @@
             <span class="k">return</span> <span class="bp">self</span>
 
         <span class="k">if</span> <span class="n">chunks</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
-            <span class="n">chunks</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">base_shape</span><span class="p">)</span>
+            <span class="n">chunks</span> <span class="o">=</span> <span class="n">_auto_ensemble_chunks</span><span class="p">(</span>
+                <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">base_shape</span><span class="p">)</span>
+            <span class="p">)</span>
 
         <span class="n">array</span> <span class="o">=</span> <span class="n">da</span><span class="o">.</span><span class="n">from_array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">,</span> <span class="n">chunks</span><span class="o">=</span><span class="n">chunks</span><span class="p">)</span>
 
@@ -2589,13 +2618,18 @@
 <div class="viewcode-block" id="ArrayObject.no_base_chunks">
 <a class="viewcode-back" href="../../reference/api/_autosummary/abtem.array.ArrayObject.html#abtem.array.ArrayObject.no_base_chunks">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">no_base_chunks</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Rechunk to remove chunks across the base dimensions."""</span>
+<span class="w">        </span><span class="sd">"""Rechunk to remove chunks across the base dimensions.</span>
+
+<span class="sd">        An array whose base dimensions are in one chunk is returned as it is.</span>
+<span class="sd">        Otherwise dask chooses the chunks of the ensemble dimensions again, so that</span>
+<span class="sd">        a block holds the whole base array of as many members as fit dask's</span>
+<span class="sd">        `array.chunk-size`.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_base_chunks</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span>
-        <span class="c1"># See the comment in _has_base_chunks: -0 is 0, not "the end".</span>
-        <span class="n">n_ensemble_dims</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">base_shape</span><span class="p">)</span>
-        <span class="n">chunks</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">chunks</span><span class="p">[:</span><span class="n">n_ensemble_dims</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,)</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">base_shape</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">rechunk</span><span class="p">(</span><span class="n">chunks</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">rechunk</span><span class="p">(</span>
+            <span class="n">_auto_ensemble_chunks</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">base_shape</span><span class="p">))</span>
+        <span class="p">)</span></div>
 
 
     <span class="nd">@staticmethod</span>
@@ -2651,6 +2685,11 @@
 <span class="sd">            The transformed array object.</span>
 <span class="sd">        """</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_base_chunks</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">transform</span><span class="o">.</span><span class="n">_allow_base_chunks</span><span class="p">:</span>
+            <span class="c1"># Each lazy block is transformed on its own, so it must hold the</span>
+            <span class="c1"># whole base array (the grid of a wave function or an image).</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">no_base_chunks</span><span class="p">()</span><span class="o">.</span><span class="n">apply_transform</span><span class="p">(</span><span class="n">transform</span><span class="p">,</span> <span class="n">max_batch</span><span class="p">)</span>
+
         <span class="n">new_arrays</span><span class="p">:</span> <span class="p">(</span>
             <span class="n">da</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Array</span>
             <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
@@ -2658,7 +2697,7 @@
             <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_batch</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_batch</span><span class="p">,</span> <span class="n">numbers</span><span class="o">.</span><span class="n">Integral</span><span class="p">):</span>
                 <span class="n">max_batch</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_batch</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">base_shape</span><span class="p">))</span>
 
             <span class="n">chunks</span> <span class="o">=</span> <span class="n">transform</span><span class="o">.</span><span class="n">_default_ensemble_chunks</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lazy_array</span><span class="o">.</span><span class="n">chunks</span>
@@ -2774,7 +2813,8 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">set_ensemble_axes_metadata</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">axes_metadata</span><span class="p">:</span> <span class="n">AxisMetadata</span><span class="p">,</span> <span class="n">axis</span><span class="p">:</span> <span class="nb">int</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Self</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Sets the axes metadata of an ensemble axis.</span>
+<span class="w">        </span><span class="sd">"""Sets the axes metadata of an ensemble axis. The axes metadata are left</span>
+<span class="sd">        unchanged when the new axis is refused.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -2782,16 +2822,23 @@
 <span class="sd">            The new axis metadata.</span>
 <span class="sd">        axis : int</span>
 <span class="sd">            The axis to set.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        RuntimeError</span>
+<span class="sd">            If the axis metadata does not fit the dimension, for example an ordinal</span>
+<span class="sd">            axis with a different number of values.</span>
 <span class="sd">        """</span>
 
-        <span class="n">old_axes_metadata</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span><span class="p">)</span>
-
-        <span class="bp">self</span><span class="o">.</span><span class="n">ensemble_axes_metadata</span><span class="p">[</span><span class="n">axis</span><span class="p">]</span> <span class="o">=</span> <span class="n">axes_metadata</span>
+        <span class="n">old_axes_metadata</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ensemble_axes_metadata</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ensemble_axes_metadata</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">old_axes_metadata</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ensemble_axes_metadata</span><span class="p">[</span><span class="n">axis</span><span class="p">]</span> <span class="o">=</span> <span class="n">axes_metadata</span>
 
         <span class="k">try</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_check_axes_metadata</span><span class="p">()</span>
         <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_ensemble_axes_metadata</span> <span class="o">=</span> <span class="n">old_axes_metadata</span>
+            <span class="k">raise</span>
 
         <span class="k">return</span> <span class="bp">self</span></div>
 
@@ -2861,6 +2908,8 @@
         <span class="n">destination</span> <span class="o">=</span> <span class="n">ensemble_axes</span> <span class="o">+</span> <span class="n">axes_base_indices</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
 
         <span class="k">if</span> <span class="n">transpose</span><span class="p">:</span>
+            <span class="c1"># HyperSpy takes the axes in the order of the array's dimensions.</span>
+            <span class="n">axes_base</span> <span class="o">=</span> <span class="n">axes_base</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
                 <span class="n">array</span> <span class="o">=</span> <span class="n">da</span><span class="o">.</span><span class="n">moveaxis</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">destination</span><span class="o">=</span><span class="n">destination</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
@@ -2868,7 +2917,7 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">array</span>
 
-        <span class="n">s</span> <span class="o">=</span> <span class="n">signal_type</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="n">ensemble_axes_metadata</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">axes_base</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="n">signal_type</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">axes</span><span class="o">=</span><span class="n">ensemble_axes_metadata</span> <span class="o">+</span> <span class="n">axes_base</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lazy</span><span class="p">:</span>
             <span class="n">s</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">as_lazy</span><span class="p">()</span>
@@ -2969,7 +3018,7 @@
         <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">axes_metadata</span><span class="p">:</span>
             <span class="n">sampling</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="s2">"sampling"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
             <span class="n">units</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_normalize_unit</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="s2">"units"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)))</span>
-            <span class="n">origin</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
+            <span class="n">origin</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_axis_origin</span><span class="p">(</span><span class="n">axis</span><span class="p">))</span>
 
         <span class="c1"># The signal units are the metadata units, as abTEM's own measurements set them</span>
         <span class="c1"># ("arb. unit" by default). quantem only displays them, and reads the same</span>
@@ -3251,7 +3300,7 @@
             <span class="c1"># actually wrote, which itself never splits base axes -- this</span>
             <span class="c1"># branch only matters if a caller explicitly opts into "auto".</span>
             <span class="n">num_ensemble_axes</span> <span class="o">=</span> <span class="n">zarr_array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">-</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_base_dims</span>
-            <span class="n">array_chunks</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,)</span> <span class="o">*</span> <span class="n">num_ensemble_axes</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,)</span> <span class="o">*</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_base_dims</span>
+            <span class="n">array_chunks</span> <span class="o">=</span> <span class="n">_auto_ensemble_chunks</span><span class="p">(</span><span class="n">num_ensemble_axes</span><span class="p">,</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_base_dims</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">chunks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">array_chunks</span> <span class="o">=</span> <span class="n">zarr_array</span><span class="o">.</span><span class="n">chunks</span>
         <span class="k">else</span><span class="p">:</span>
@@ -3265,7 +3314,9 @@
                 <span class="n">axes_metadata</span><span class="o">=</span><span class="n">axes_list</span><span class="p">,</span>
                 <span class="n">metadata</span><span class="o">=</span><span class="n">metadata</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">except</span> <span class="ne">NotImplementedError</span><span class="p">:</span>
+            <span class="c1"># The class rebuilds only from its constructor kwargs, which every</span>
+            <span class="c1"># canonical file since abTEM 1.0.10 stores.</span>
             <span class="k">if</span> <span class="n">kwargs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">raise</span>
 
@@ -3314,7 +3365,7 @@
         <span class="n">zarr_array</span> <span class="o">=</span> <span class="n">root</span><span class="p">[</span><span class="sa">f</span><span class="s2">"array</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
 
         <span class="k">if</span> <span class="n">chunks</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
-            <span class="n">array_chunks</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"auto"</span><span class="p">,)</span> <span class="o">*</span> <span class="n">num_ensemble_axes</span> <span class="o">+</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,)</span> <span class="o">*</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_base_dims</span>
+            <span class="n">array_chunks</span> <span class="o">=</span> <span class="n">_auto_ensemble_chunks</span><span class="p">(</span><span class="n">num_ensemble_axes</span><span class="p">,</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_base_dims</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">chunks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">array_chunks</span> <span class="o">=</span> <span class="n">zarr_array</span><span class="o">.</span><span class="n">chunks</span>
         <span class="k">else</span><span class="p">:</span>
@@ -3363,6 +3414,47 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_short</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">40</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">width</span> <span class="k">else</span> <span class="n">text</span><span class="p">[:</span> <span class="n">width</span> <span class="o">-</span> <span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"..."</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_differing_fields</span><span class="p">(</span><span class="n">a</span><span class="p">:</span> <span class="n">AxisMetadata</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n">AxisMetadata</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The fields in which two axes differ, each with both values. A field differs by</span>
+<span class="sd">    the rule of the axes' equality."""</span>
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">type</span><span class="p">(</span><span class="n">b</span><span class="p">):</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">a</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> vs </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">b</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span>
+
+    <span class="n">fields</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_short</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="n">key</span><span class="p">])</span><span class="si">}</span><span class="s2"> vs </span><span class="si">{</span><span class="n">_short</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="n">key</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">a</span><span class="o">.</span><span class="vm">__dict__</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">safe_equality</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">exclude</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">a</span><span class="o">.</span><span class="vm">__dict__</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="n">key</span><span class="p">))</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">fields</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"in a way that could not be determined"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_same_axes</span><span class="p">(</span>
+    <span class="n">array_objects</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ArrayObject</span><span class="p">],</span> <span class="n">joined</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise a ValueError when an array object has a number of axes, or axis metadata</span>
+<span class="sd">    along an axis other than `joined`, different from the first one's. It names the</span>
+<span class="sd">    first axis that differs and the fields in which it does."""</span>
+    <span class="n">first</span> <span class="o">=</span> <span class="n">array_objects</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">axes_metadata</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">other</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">array_objects</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="n">other_axes</span> <span class="o">=</span> <span class="n">other</span><span class="o">.</span><span class="n">axes_metadata</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">first</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">other_axes</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"array objects 0 and </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2"> have different numbers of axes: "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">first</span><span class="p">)</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">other_axes</span><span class="p">)</span><span class="si">}</span><span class="s2"> axes"</span>
+            <span class="p">)</span>
+        <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">other_axes</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="n">j</span> <span class="o">!=</span> <span class="n">joined</span> <span class="ow">and</span> <span class="n">a</span> <span class="o">!=</span> <span class="n">b</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"array objects 0 and </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2"> have different axes along axis </span><span class="si">{</span><span class="n">j</span><span class="si">}</span><span class="s2"> "</span>
+                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">a</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">': </span><span class="si">{</span><span class="n">_differing_fields</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+
+
 <div class="viewcode-block" id="stack">
 <a class="viewcode-back" href="../../reference/api/_autosummary/abtem.array.stack.html#abtem.array.stack">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">stack</span><span class="p">(</span>
@@ -3387,6 +3479,12 @@
 <span class="sd">    -------</span>
 <span class="sd">    array_object : ArrayObject</span>
 <span class="sd">        The stacked array object of the same type as the input.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If the axes of the array objects differ, since the stacked array object has</span>
+<span class="sd">        one set of axes for all of them.</span>
 <span class="sd">    """</span>
 
     <span class="c1"># if not all(isinstance(array, ArrayObject) for array in arrays):</span>
@@ -3396,6 +3494,7 @@
     <span class="k">assert</span> <span class="n">axis</span> <span class="o">&gt;=</span> <span class="mi">0</span>
 
     <span class="n">axis_metadata</span> <span class="o">=</span> <span class="n">validate_axis_metadata</span><span class="p">(</span><span class="n">axis_metadata</span><span class="p">)</span>
+    <span class="n">_check_same_axes</span><span class="p">(</span><span class="n">arrays</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">arrays</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">_stack</span><span class="p">(</span><span class="n">arrays</span><span class="p">,</span> <span class="n">axis_metadata</span><span class="p">,</span> <span class="n">axis</span><span class="p">)</span></div>
 
@@ -3411,7 +3510,8 @@
 <span class="sd">    arrays : sequence of array objects</span>
 <span class="sd">        Each abTEM array object must have the same type and shape, except in the</span>
 <span class="sd">        dimension corresponding to axis. The axis metadata along the concatenated</span>
-<span class="sd">        axis must be compatible for concatenation.</span>
+<span class="sd">        axis must be compatible for concatenation, and that along every other axis</span>
+<span class="sd">        must be equal.</span>
 <span class="sd">    axis : int, optional</span>
 <span class="sd">        The axis along which the arrays will be joined. Default is 0.</span>
 
@@ -3419,7 +3519,16 @@
 <span class="sd">    -------</span>
 <span class="sd">    array_object : ArrayObject</span>
 <span class="sd">        The concatenated array object of the same type as the input.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If the axes other than the concatenated one differ between the array objects.</span>
+<span class="sd">    RuntimeError</span>
+<span class="sd">        If the axis metadata along the concatenated axis cannot be concatenated.</span>
 <span class="sd">    """</span>
+
+    <span class="n">_check_same_axes</span><span class="p">(</span><span class="n">arrays</span><span class="p">,</span> <span class="n">joined</span><span class="o">=</span><span class="n">axis</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">arrays</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">axes_metadata</span><span class="p">))</span>
 
     <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">arrays</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">array</span><span class="p">)</span>
 
@@ -3534,7 +3643,7 @@
   <div class="footer-item">
     
 <div class="extra_footer">
-  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.11.</p>
+  <p>Tested against <a href="https://github.com/abTEM/abTEM">abTEM</a> v1.0.12.</p>
 </div>
   </div>
   
