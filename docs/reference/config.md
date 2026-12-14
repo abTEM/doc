@@ -6,8 +6,20 @@ feature flags.
 
 ## Configuration files
 
-The configuration is specified by *any* YAML file in `~/.config/abtem/` or `/etc/abtem/`. *ab*TEM searches for all YAML
-files within each of these directories and merges them together.
+The configuration is specified by *any* YAML file in `~/.config/abtem/`, in `/etc/abtem/` (or the directory named by
+the `ABTEM_ROOT_CONFIG` environment variable), in `etc/abtem/` of the Python environment, and in the file or directory
+named by the `ABTEM_CONFIG` environment variable. *ab*TEM searches for all YAML files within each of these directories
+and merges them together.
+
+Single keys can also be set with environment variables prefixed with `ABTEM_`, which take precedence over the files.
+A double underscore separates nested keys, for example `ABTEM_DEVICE=gpu` or `ABTEM_DASK__CHUNK_SIZE="256 MB"`.
+
+```{note}
+Before version `1.1.0`, *ab*TEM also read its keys from dask's configuration files (`~/.config/dask`,
+`$DASK_CONFIG` and `$DASK_ROOT_CONFIG`). It no longer does, and a `FutureWarning` at import names any *ab*TEM keys
+found there; move them to a file in `~/.config/abtem/`. `DASK_` environment variables for *ab*TEM keys still work,
+with a `FutureWarning`.
+```
 
 Below is the full default configuration file. Anything you set in your own YAML will be merged into these
 defaults before they are used to configure the build.
