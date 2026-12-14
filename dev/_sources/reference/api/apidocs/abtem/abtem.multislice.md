@@ -21,8 +21,8 @@
     :parser: rst
     :summary:
     ```
-* - {py:obj}`FresnelPropagator <abtem.multislice.FresnelPropagator>`
-  - ```{autodoc2-docstring} abtem.multislice.FresnelPropagator
+* - {py:obj}`FreeSpacePropagator <abtem.multislice.FreeSpacePropagator>`
+  - ```{autodoc2-docstring} abtem.multislice.FreeSpacePropagator
     :parser: rst
     :summary:
     ```
@@ -140,33 +140,33 @@
 
 `````
 
-`````{py:class} FresnelPropagator()
-:canonical: abtem.multislice.FresnelPropagator
+`````{py:class} FreeSpacePropagator()
+:canonical: abtem.multislice.FreeSpacePropagator
 
-```{autodoc2-docstring} abtem.multislice.FresnelPropagator
+```{autodoc2-docstring} abtem.multislice.FreeSpacePropagator
 :parser: rst
 ```
 
 ```{rubric} Initialization
 ```
 
-```{autodoc2-docstring} abtem.multislice.FresnelPropagator.__init__
+```{autodoc2-docstring} abtem.multislice.FreeSpacePropagator.__init__
 :parser: rst
 ```
 
 ````{py:method} get_array(...) -> numpy.ndarray
-:canonical: abtem.multislice.FresnelPropagator.get_array
+:canonical: abtem.multislice.FreeSpacePropagator.get_array
 
-```{autodoc2-docstring} abtem.multislice.FresnelPropagator.get_array
+```{autodoc2-docstring} abtem.multislice.FreeSpacePropagator.get_array
 :parser: rst
 ```
 
 ````
 
 ````{py:method} propagate(...) -> abtem.waves.Waves
-:canonical: abtem.multislice.FresnelPropagator.propagate
+:canonical: abtem.multislice.FreeSpacePropagator.propagate
 
-```{autodoc2-docstring} abtem.multislice.FresnelPropagator.propagate
+```{autodoc2-docstring} abtem.multislice.FreeSpacePropagator.propagate
 :parser: rst
 ```
 

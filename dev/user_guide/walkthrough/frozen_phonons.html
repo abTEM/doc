@@ -620,6 +620,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#kikuchi-lines-in-srtio3">Kikuchi lines in SrTiO<sub>3</sub></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stem-simulation-with-frozen-phonons">STEM simulation with frozen phonons</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#phase-scrambling">Phase scrambling</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#comparison-with-frozen-phonons">Comparison with frozen phonons</a></li>
+</ul>
+</li>
 </ul>
             </nav>
         </div>
@@ -634,8 +638,10 @@ document.addEventListener("DOMContentLoaded", () => {
   <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">ase</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">ase.build</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">abtem</span>
 
@@ -708,13 +714,13 @@ document.addEventListener("DOMContentLoaded", () => {
 <p><code class="docutils literal notranslate"><span class="pre">FrozenPhonons</span></code> may be used instead of <code class="docutils literal notranslate"><span class="pre">Atoms</span></code> to create a <code class="docutils literal notranslate"><span class="pre">Potential</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">potential_static</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">Potential</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">sampling</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="n">slice_thickness</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">)</span>
-<span class="n">potential_phonon</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">Potential</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="p">,</span> <span class="n">sampling</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="n">slice_thickness</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">potential_static</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">Potential</span><span class="p">(</span><span class="n">atoms</span><span class="p">)</span>
+<span class="n">potential_phonon</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">Potential</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
-<p>When we <code class="docutils literal notranslate"><span class="pre">build</span></code> the <code class="docutils literal notranslate"><span class="pre">Potential</span></code>, the resulting <code class="docutils literal notranslate"><span class="pre">PotentialArray</span></code> is 4D: an ensemble of <span class="math notranslate nohighlight">\(10\)</span> potentials with slightly displaced atomic configurations, each with <span class="math notranslate nohighlight">\(80\)</span> slices on a <span class="math notranslate nohighlight">\(400\times400\)</span> grid.</p>
+<p>When we <code class="docutils literal notranslate"><span class="pre">build</span></code> the <code class="docutils literal notranslate"><span class="pre">Potential</span></code>, the resulting <code class="docutils literal notranslate"><span class="pre">PotentialArray</span></code> is 4D: an ensemble of <span class="math notranslate nohighlight">\(10\)</span> potentials with slightly displaced atomic configurations, each with <span class="math notranslate nohighlight">\(161\)</span> slices on a <span class="math notranslate nohighlight">\(400\times400\)</span> grid.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">potential_phonon</span><span class="o">.</span><span class="n">build</span><span class="p">()</span><span class="o">.</span><span class="n">shape</span>
@@ -722,7 +728,7 @@ document.addEventListener("DOMContentLoaded", () => {
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 80, 400, 400)
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 161, 400, 400)
 </pre></div>
 </div>
 </div>
@@ -752,10 +758,11 @@ document.addEventListener("DOMContentLoaded", () => {
 </div>
 </div>
 <p>We show the intensity of the one of the exit waves and the average intensity of the thermal ensemble. We observe that while the individual snapshots are noisy, this averages out in the thermal ensemble.</p>
+<p>Wave functions cannot be averaged, so the exit waves keep their ensemble axis, and the thermal average is taken of the intensities with <code class="docutils literal notranslate"><span class="pre">reduce_ensemble</span></code>. It averages every ensemble axis that was created to be averaged, which for <code class="docutils literal notranslate"><span class="pre">FrozenPhonons</span></code> is the default (<code class="docutils literal notranslate"><span class="pre">ensemble_mean=True</span></code>). With <code class="docutils literal notranslate"><span class="pre">ensemble_mean=False</span></code> the axis is kept, and <code class="docutils literal notranslate"><span class="pre">reduce_ensemble(axis=0)</span></code> reduces it on request.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">stacked</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
-    <span class="p">[</span><span class="n">exit_waves_phonon</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">intensity</span><span class="p">(),</span> <span class="n">exit_waves_phonon</span><span class="o">.</span><span class="n">intensity</span><span class="p">()</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)],</span>
+    <span class="p">[</span><span class="n">exit_waves_phonon</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">intensity</span><span class="p">(),</span> <span class="n">exit_waves_phonon</span><span class="o">.</span><span class="n">intensity</span><span class="p">()</span><span class="o">.</span><span class="n">reduce_ensemble</span><span class="p">()],</span>
     <span class="p">(</span><span class="s2">"single configuration"</span><span class="p">,</span> <span class="s2">"thermal average"</span><span class="p">),</span>
 <span class="p">)</span>
 
@@ -764,7 +771,7 @@ document.addEventListener("DOMContentLoaded", () => {
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../../_images/0608216ae824475c30260e886dce7beaf5cf49f9110a54176568908f83d1d81e.png" src="../../_images/0608216ae824475c30260e886dce7beaf5cf49f9110a54176568908f83d1d81e.png" />
+<img alt="../../_images/88cf7317f5cdf825d9138fb2eeef5bc7cd1c60570bc0b7f01db42889662e47e3.png" src="../../_images/88cf7317f5cdf825d9138fb2eeef5bc7cd1c60570bc0b7f01db42889662e47e3.png" />
 </div>
 </div>
 <p>Below we compare diffraction patterns for the static model with the model including frozen phonons; the images are shown on a common color scale.</p>
@@ -775,7 +782,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="p">)</span>
 <span class="n">diffraction_patterns_phonons</span> <span class="o">=</span> <span class="n">exit_waves_phonon</span><span class="o">.</span><span class="n">diffraction_patterns</span><span class="p">(</span>
     <span class="n">max_angle</span><span class="o">=</span><span class="s2">"valid"</span><span class="p">,</span> <span class="n">block_direct</span><span class="o">=</span><span class="kc">True</span>
-<span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="p">)</span><span class="o">.</span><span class="n">reduce_ensemble</span><span class="p">()</span>
 
 <span class="n">diffraction_patterns</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
     <span class="p">[</span>
@@ -797,7 +804,7 @@ document.addEventListener("DOMContentLoaded", () => {
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../../_images/8964b1e44f6ed1245cc3481ed6a8f2bcbd504ef32f072b286d14544dd4327801.png" src="../../_images/8964b1e44f6ed1245cc3481ed6a8f2bcbd504ef32f072b286d14544dd4327801.png" />
+<img alt="../../_images/5bece7e947e861fb805ba27ea1d6dab44d6e2a24a935070579dd928bb62dd221.png" src="../../_images/5bece7e947e861fb805ba27ea1d6dab44d6e2a24a935070579dd928bb62dd221.png" />
 </div>
 </div>
 <p>With the frozen phonon ensamble, the higher-order spots are significantly dampened compared to the static model. That intensity is redistributed to a diffuse background with Kikuchi lines that are visible as bands radiating from the center. The Laue diffraction rings (also known as HOLZ lines) visible in the static model are also significantly dampened.</p>
@@ -878,50 +885,50 @@ document.addEventListener("DOMContentLoaded", () => {
     <tr>
       <th>static</th>
       <td>0.0</td>
-      <td>0.000705</td>
-      <td>0.012869</td>
-      <td>0.012869</td>
-      <td>0.000705</td>
-      <td>0.000705</td>
-      <td>0.092136</td>
+      <td>0.000692</td>
+      <td>0.012989</td>
+      <td>0.012989</td>
+      <td>0.000692</td>
+      <td>0.000692</td>
+      <td>0.092236</td>
       <td>0.000257</td>
       <td>0.000257</td>
-      <td>0.092136</td>
+      <td>0.092236</td>
       <td>...</td>
       <td>0.000257</td>
       <td>0.000257</td>
-      <td>0.012869</td>
+      <td>0.012989</td>
       <td>0.000257</td>
       <td>0.000257</td>
-      <td>0.000705</td>
-      <td>0.092136</td>
+      <td>0.000692</td>
+      <td>0.092236</td>
       <td>0.000257</td>
       <td>0.000257</td>
-      <td>0.092136</td>
+      <td>0.092236</td>
     </tr>
     <tr>
       <th>phonons</th>
       <td>0.0</td>
-      <td>0.000898</td>
-      <td>0.031076</td>
-      <td>0.032139</td>
-      <td>0.000616</td>
-      <td>0.000759</td>
-      <td>0.061144</td>
-      <td>0.000216</td>
-      <td>0.000169</td>
-      <td>0.060525</td>
+      <td>0.000908</td>
+      <td>0.030979</td>
+      <td>0.031927</td>
+      <td>0.000635</td>
+      <td>0.000770</td>
+      <td>0.062597</td>
+      <td>0.000199</td>
+      <td>0.000156</td>
+      <td>0.062016</td>
       <td>...</td>
-      <td>0.000192</td>
-      <td>0.000206</td>
-      <td>0.030765</td>
-      <td>0.000171</td>
-      <td>0.000198</td>
-      <td>0.000738</td>
-      <td>0.060379</td>
-      <td>0.000204</td>
-      <td>0.000174</td>
-      <td>0.059402</td>
+      <td>0.000178</td>
+      <td>0.000186</td>
+      <td>0.030617</td>
+      <td>0.000156</td>
+      <td>0.000179</td>
+      <td>0.000750</td>
+      <td>0.061710</td>
+      <td>0.000188</td>
+      <td>0.000162</td>
+      <td>0.060780</td>
     </tr>
   </tbody>
 </table>
@@ -1011,11 +1018,282 @@ Below the fully elastic and phonon models are integrated for a BF signal (<span 
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../../_images/c6990d6e3bd2e4c21f12a65aea5fa75687d6def4f327d7a1386c473bdd9a4a03.png" src="../../_images/c6990d6e3bd2e4c21f12a65aea5fa75687d6def4f327d7a1386c473bdd9a4a03.png" />
+<img alt="../../_images/05c7481fdcebe8af165dece174ff7c862e67d97559242bb4f8668ecdb1c26766.png" src="../../_images/05c7481fdcebe8af165dece174ff7c862e67d97559242bb4f8668ecdb1c26766.png" />
 </div>
 </div>
 <p>The importance of phonon scattering is clearly demonstrated. The scattering in the phonon model is generally stronger, especially the background, but on a strongly scattering column the static model may sometimes scatter more strongly, as seen in the HAADF signal.</p>
 <p>Comparing the two MAADF panels of the static row, we see how sensitive the static model is to the inclusion of the first Laue diffraction ring (at <span class="math notranslate nohighlight">\(\sim 110 \ \mathrm{mrad}\)</span>) in the integration range: increasing the outer angle from <span class="math notranslate nohighlight">\(100\)</span> to <span class="math notranslate nohighlight">\(120 \ \mathrm{mrad}\)</span> drastically brightens it. The phonon row changes far less over the same range, since the diffuse thermal background already fills in that part of reciprocal space.</p>
+</section>
+<section id="phase-scrambling">
+<h2>Phase scrambling<a class="headerlink" href="#phase-scrambling" title="Link to this heading">#</a></h2>
+<p>Every frozen phonon configuration costs a full multislice simulation. B.G. Mendis <span class="bibtex-citation" id="id4">[<a class="reference internal" href="../bibliography.html#id22" title="B.G. Mendis. A 'phase scrambling' algorithm for parallel multislice simulation of multiple phonon and plasmon scattering configurations. Microscopy and Microanalysis, 29(3):1111–1123, 2023. doi:10.1093/micmic/ozad052.">Men23</a>]</span> proposed to combine the configurations in every slice instead: the transmission function of a slice is the sum of the transmission functions <span class="math notranslate nohighlight">\(t_n\)</span> of <span class="math notranslate nohighlight">\(N\)</span> configurations, each with an independent random phase <span class="math notranslate nohighlight">\(\theta_n\)</span>,</p>
+<div class="math notranslate nohighlight">
+\[
+t'(\mathbf{r}) = \frac{1}{N} \sum_{n=1}^{N} e^{i\theta_n} \, t_n(\mathbf{r}) \ ,
+\]</div>
+<p>with new phases in every slice, so that a single multislice pass includes contributions from all configurations. In <em>ab</em>TEM this is the option <code class="docutils literal notranslate"><span class="pre">mixing=&quot;phase_scramble&quot;</span></code> of <code class="docutils literal notranslate"><span class="pre">CrystalPotential</span></code>, which mixes the frozen phonon configurations of the repeated unit. The mixed transmission function is not unitary, so the wave function is rescaled to its incident intensity after every slice.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>The diffuse intensity of phase scrambling is not equal to that of frozen phonons: it depends on the number of configurations that are mixed and on the slicing, and it varies strongly from one pass to the next. Use it only if you know the method and its limits. For quantitative results, use frozen phonons: <code class="docutils literal notranslate"><span class="pre">FrozenPhonons</span></code> as above, or the default <code class="docutils literal notranslate"><span class="pre">mixing=&quot;random&quot;</span></code> of <code class="docutils literal notranslate"><span class="pre">CrystalPotential</span></code>.</p>
+</div>
+<p>The method has further restrictions in <em>ab</em>TEM. One set of phases mixes a whole slice, so the unit must span the lateral extent of the crystal: lateral repetitions of a unit with more than one configuration raise an error. The atoms should be displaced only perpendicular to the beam (<code class="docutils literal notranslate"><span class="pre">directions=&quot;xy&quot;</span></code>), since an atom that crosses a slice boundary in some configurations but not in others strongly suppresses the Bragg-disk contrast. The mixed slices are transmission functions, which depend on the energy, so the potential cannot be built, and <code class="docutils literal notranslate"><span class="pre">SMatrix</span></code> (PRISM), the real-space multislice and the core-loss multislice do not support it. Because the wave function is rescaled after every slice, absolute intensities also differ from those of frozen phonons.</p>
+<section id="comparison-with-frozen-phonons">
+<h3>Comparison with frozen phonons<a class="headerlink" href="#comparison-with-frozen-phonons" title="Link to this heading">#</a></h3>
+<p>We compare the two methods for a plane wave of <span class="math notranslate nohighlight">\(200 \ \mathrm{keV}\)</span> through <span class="math notranslate nohighlight">\(20\)</span> cubic unit cells of Si<span class="math notranslate nohighlight">\((100)\)</span>, <span class="math notranslate nohighlight">\(108.6 \ \mathrm{Å}\)</span> thick. The unit is a <span class="math notranslate nohighlight">\(2 \times 2\)</span> supercell with lateral displacements of <span class="math notranslate nohighlight">\(0.1 \ \mathrm{Å}\)</span>. It is repeated only along the beam, as phase scrambling requires; with <code class="docutils literal notranslate"><span class="pre">mixing=&quot;random&quot;</span></code>, each of its repetitions is a configuration drawn from the pool, which is a frozen phonon simulation.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">silicon</span> <span class="o">=</span> <span class="n">ase</span><span class="o">.</span><span class="n">build</span><span class="o">.</span><span class="n">bulk</span><span class="p">(</span><span class="s2">"Si"</span><span class="p">,</span> <span class="n">cubic</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">a</span> <span class="o">=</span> <span class="n">silicon</span><span class="o">.</span><span class="n">cell</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span>
+<span class="n">supercell</span> <span class="o">=</span> <span class="n">silicon</span> <span class="o">*</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+<span class="n">repetitions</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">20</span><span class="p">)</span>
+
+<span class="n">plane_wave</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">PlaneWave</span><span class="p">(</span><span class="n">energy</span><span class="o">=</span><span class="mf">200e3</span><span class="p">)</span>
+<span class="n">detector</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">PixelatedDetector</span><span class="p">(</span><span class="n">max_angle</span><span class="o">=</span><span class="s2">"cutoff"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">silicon_crystal</span><span class="p">(</span><span class="n">mixing</span><span class="p">,</span> <span class="n">num_configs</span><span class="p">,</span> <span class="n">passes</span><span class="p">,</span> <span class="n">slice_thickness</span><span class="o">=</span><span class="n">a</span> <span class="o">/</span> <span class="mi">4</span><span class="p">):</span>
+    <span class="n">frozen_phonons</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">FrozenPhonons</span><span class="p">(</span>
+        <span class="n">supercell</span><span class="p">,</span> <span class="n">num_configs</span><span class="o">=</span><span class="n">num_configs</span><span class="p">,</span> <span class="n">sigmas</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">directions</span><span class="o">=</span><span class="s2">"xy"</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">5</span>
+    <span class="p">)</span>
+    <span class="n">unit</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">Potential</span><span class="p">(</span>
+        <span class="n">frozen_phonons</span><span class="p">,</span> <span class="n">gpts</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">slice_thickness</span><span class="o">=</span><span class="n">slice_thickness</span><span class="p">,</span> <span class="n">projection</span><span class="o">=</span><span class="s2">"infinite"</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">abtem</span><span class="o">.</span><span class="n">CrystalPotential</span><span class="p">(</span>
+        <span class="n">unit</span><span class="p">,</span>
+        <span class="n">repetitions</span><span class="p">,</span>
+        <span class="n">mixing</span><span class="o">=</span><span class="n">mixing</span><span class="p">,</span>
+        <span class="n">num_frozen_phonons</span><span class="o">=</span><span class="n">passes</span><span class="p">,</span>
+        <span class="n">seeds</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">passes</span><span class="p">)),</span>
+        <span class="n">ensemble_mean</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+<p>We run <span class="math notranslate nohighlight">\(16\)</span> frozen phonon passes over a pool of <span class="math notranslate nohighlight">\(8\)</span> configurations, and <span class="math notranslate nohighlight">\(100\)</span> phase-scrambling passes, the number used by Mendis, each mixing <span class="math notranslate nohighlight">\(4\)</span> configurations.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">frozen_phonons</span> <span class="o">=</span> <span class="n">plane_wave</span><span class="o">.</span><span class="n">multislice</span><span class="p">(</span>
+    <span class="n">silicon_crystal</span><span class="p">(</span><span class="s2">"random"</span><span class="p">,</span> <span class="n">num_configs</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">passes</span><span class="o">=</span><span class="mi">16</span><span class="p">),</span> <span class="n">detectors</span><span class="o">=</span><span class="n">detector</span>
+<span class="p">)</span><span class="o">.</span><span class="n">compute</span><span class="p">()</span>
+
+<span class="n">phase_scrambled</span> <span class="o">=</span> <span class="n">plane_wave</span><span class="o">.</span><span class="n">multislice</span><span class="p">(</span>
+    <span class="n">silicon_crystal</span><span class="p">(</span><span class="s2">"phase_scramble"</span><span class="p">,</span> <span class="n">num_configs</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">passes</span><span class="o">=</span><span class="mi">100</span><span class="p">),</span> <span class="n">detectors</span><span class="o">=</span><span class="n">detector</span>
+<span class="p">)</span><span class="o">.</span><span class="n">compute</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</div>
+<p>The diffraction patterns are shown on a common color scale, with the direct beam blocked.</p>
+<div class="cell tag_full-width docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">diffraction_patterns</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">frozen_phonons</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">phase_scrambled</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">phase_scrambled</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">)],</span>
+    <span class="p">(</span><span class="s2">"frozen phonons"</span><span class="p">,</span> <span class="s2">"phase scrambling, one pass"</span><span class="p">,</span> <span class="s2">"phase scrambling, 100 passes"</span><span class="p">),</span>
+<span class="p">)</span><span class="o">.</span><span class="n">block_direct</span><span class="p">()</span>
+
+<span class="n">diffraction_patterns</span><span class="o">.</span><span class="n">show</span><span class="p">(</span>
+    <span class="n">explode</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">power</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
+    <span class="n">units</span><span class="o">=</span><span class="s2">"mrad"</span><span class="p">,</span>
+    <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mf">4.5</span><span class="p">),</span>
+    <span class="n">cbar</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">common_color_scale</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">);</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="../../_images/b9e061c304d1d13a1407e92b66f567ae1a85937c038c199d0bae259e76eae658.png" src="../../_images/b9e061c304d1d13a1407e92b66f567ae1a85937c038c199d0bae259e76eae658.png" />
+</div>
+</div>
+<p>To quantify the difference, we measure the fraction of the intensity outside the Bragg spots of the static crystal: the diffuse fraction. We give its mean over the passes with its standard error, and its standard deviation between single passes, for several pool sizes and slice thicknesses.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">unit_static</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">Potential</span><span class="p">(</span>
+    <span class="n">supercell</span><span class="p">,</span> <span class="n">gpts</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">slice_thickness</span><span class="o">=</span><span class="n">a</span> <span class="o">/</span> <span class="mi">4</span><span class="p">,</span> <span class="n">projection</span><span class="o">=</span><span class="s2">"infinite"</span>
+<span class="p">)</span>
+<span class="n">static</span> <span class="o">=</span> <span class="n">plane_wave</span><span class="o">.</span><span class="n">multislice</span><span class="p">(</span>
+    <span class="n">abtem</span><span class="o">.</span><span class="n">CrystalPotential</span><span class="p">(</span><span class="n">unit_static</span><span class="p">,</span> <span class="n">repetitions</span><span class="p">),</span> <span class="n">detectors</span><span class="o">=</span><span class="n">detector</span>
+<span class="p">)</span><span class="o">.</span><span class="n">compute</span><span class="p">()</span>
+<span class="n">bragg</span> <span class="o">=</span> <span class="n">static</span><span class="o">.</span><span class="n">array</span> <span class="o">&gt;</span> <span class="mf">1e-9</span> <span class="o">*</span> <span class="n">static</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">diffuse_fraction</span><span class="p">(</span><span class="n">measurement</span><span class="p">):</span>
+    <span class="n">intensity</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">measurement</span><span class="o">.</span><span class="n">array</span><span class="p">)</span>
+    <span class="n">fraction</span> <span class="o">=</span> <span class="n">intensity</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="o">~</span><span class="n">bragg</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">intensity</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"diffuse fraction"</span><span class="p">:</span> <span class="n">fraction</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span>
+        <span class="s2">"standard error"</span><span class="p">:</span> <span class="n">fraction</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">fraction</span><span class="p">)),</span>
+        <span class="s2">"single-pass std"</span><span class="p">:</span> <span class="n">fraction</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="p">}</span>
+
+
+<span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">mixing</span><span class="p">,</span> <span class="n">num_configs</span><span class="p">,</span> <span class="n">passes</span> <span class="ow">in</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s2">"random"</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">16</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"phase_scramble"</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">100</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"phase_scramble"</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">100</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"phase_scramble"</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">100</span><span class="p">),</span>
+<span class="p">]:</span>
+    <span class="k">for</span> <span class="n">slices_per_cell</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">):</span>
+        <span class="n">crystal</span> <span class="o">=</span> <span class="n">silicon_crystal</span><span class="p">(</span><span class="n">mixing</span><span class="p">,</span> <span class="n">num_configs</span><span class="p">,</span> <span class="n">passes</span><span class="p">,</span> <span class="n">a</span> <span class="o">/</span> <span class="n">slices_per_cell</span><span class="p">)</span>
+        <span class="n">measurement</span> <span class="o">=</span> <span class="n">plane_wave</span><span class="o">.</span><span class="n">multislice</span><span class="p">(</span><span class="n">crystal</span><span class="p">,</span> <span class="n">detectors</span><span class="o">=</span><span class="n">detector</span><span class="p">)</span><span class="o">.</span><span class="n">compute</span><span class="p">()</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"mixing"</span><span class="p">:</span> <span class="n">mixing</span><span class="p">,</span>
+                <span class="s2">"configurations"</span><span class="p">:</span> <span class="n">num_configs</span><span class="p">,</span>
+                <span class="s2">"slice thickness [Å]"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">a</span> <span class="o">/</span> <span class="n">slices_per_cell</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span>
+                <span class="o">**</span><span class="n">diffuse_fraction</span><span class="p">(</span><span class="n">measurement</span><span class="p">),</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>mixing</th>
+      <th>configurations</th>
+      <th>slice thickness [Å]</th>
+      <th>diffuse fraction</th>
+      <th>standard error</th>
+      <th>single-pass std</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>random</td>
+      <td>8</td>
+      <td>2.715</td>
+      <td>0.0324</td>
+      <td>0.0004</td>
+      <td>0.0017</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>random</td>
+      <td>8</td>
+      <td>1.358</td>
+      <td>0.0324</td>
+      <td>0.0004</td>
+      <td>0.0016</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>random</td>
+      <td>8</td>
+      <td>0.679</td>
+      <td>0.0324</td>
+      <td>0.0004</td>
+      <td>0.0016</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>phase_scramble</td>
+      <td>2</td>
+      <td>2.715</td>
+      <td>0.5126</td>
+      <td>0.0244</td>
+      <td>0.2437</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>phase_scramble</td>
+      <td>2</td>
+      <td>1.358</td>
+      <td>0.6137</td>
+      <td>0.0209</td>
+      <td>0.2094</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>phase_scramble</td>
+      <td>2</td>
+      <td>0.679</td>
+      <td>0.5994</td>
+      <td>0.0201</td>
+      <td>0.2015</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>phase_scramble</td>
+      <td>4</td>
+      <td>2.715</td>
+      <td>0.2447</td>
+      <td>0.0170</td>
+      <td>0.1695</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>phase_scramble</td>
+      <td>4</td>
+      <td>1.358</td>
+      <td>0.2303</td>
+      <td>0.0140</td>
+      <td>0.1396</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>phase_scramble</td>
+      <td>4</td>
+      <td>0.679</td>
+      <td>0.2328</td>
+      <td>0.0148</td>
+      <td>0.1478</td>
+    </tr>
+    <tr>
+      <th>9</th>
+      <td>phase_scramble</td>
+      <td>8</td>
+      <td>2.715</td>
+      <td>0.1948</td>
+      <td>0.0141</td>
+      <td>0.1409</td>
+    </tr>
+    <tr>
+      <th>10</th>
+      <td>phase_scramble</td>
+      <td>8</td>
+      <td>1.358</td>
+      <td>0.2012</td>
+      <td>0.0146</td>
+      <td>0.1464</td>
+    </tr>
+    <tr>
+      <th>11</th>
+      <td>phase_scramble</td>
+      <td>8</td>
+      <td>0.679</td>
+      <td>0.1938</td>
+      <td>0.0114</td>
+      <td>0.1141</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<p>Frozen phonons put <span class="math notranslate nohighlight">\(3.2 \ \%\)</span> of the intensity outside the Bragg spots, whatever the slicing, and their single passes differ by less than <span class="math notranslate nohighlight">\(0.2\)</span> percentage points. Phase scrambling puts <span class="math notranslate nohighlight">\(6\)</span> to <span class="math notranslate nohighlight">\(19\)</span> times more there, and how much depends on the parameters. Its diffuse fraction falls from about <span class="math notranslate nohighlight">\(0.55\)</span> when <span class="math notranslate nohighlight">\(2\)</span> configurations are mixed to about <span class="math notranslate nohighlight">\(0.2\)</span> for <span class="math notranslate nohighlight">\(8\)</span>, and for <span class="math notranslate nohighlight">\(2\)</span> configurations it changes from <span class="math notranslate nohighlight">\(0.51\)</span> to <span class="math notranslate nohighlight">\(0.61\)</span> between slices of <span class="math notranslate nohighlight">\(2.7\)</span> and <span class="math notranslate nohighlight">\(1.4 \ \mathrm{Å}\)</span>, well beyond the standard errors. Single passes scatter around the mean with a standard deviation of <span class="math notranslate nohighlight">\(0.1\)</span> to <span class="math notranslate nohighlight">\(0.25\)</span>, so even the mean needs many passes. In this example, phase scrambling greatly overestimates the thermal diffuse scattering.</p>
+</section>
 </section>
 </section>
 
@@ -1087,6 +1365,10 @@ Below the fully elastic and phonon models are integrated for a BF signal (<span 
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#kikuchi-lines-in-srtio3">Kikuchi lines in SrTiO<sub>3</sub></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#stem-simulation-with-frozen-phonons">STEM simulation with frozen phonons</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#phase-scrambling">Phase scrambling</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#comparison-with-frozen-phonons">Comparison with frozen phonons</a></li>
+</ul>
+</li>
 </ul>
   </nav></div>
 

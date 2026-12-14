@@ -645,7 +645,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="c1"># from abtem.distributions import BaseDistribution</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.noise</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoiseTransform</span><span class="p">,</span> <span class="n">ScanNoiseTransform</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.visualize.artists</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinesArtist</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.visualize.visualizations</span><span class="w"> </span><span class="kn">import</span> <span class="n">Visualization</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.visualize.visualizations</span><span class="w"> </span><span class="kn">import</span> <span class="n">Visualization</span><span class="p">,</span> <span class="n">_validate_axes_types</span>
 
 <span class="n">interpolate_bilinear_cuda</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="n">sum_run_length_encoded</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1280,9 +1280,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_averaged_dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The dtype of an average of an array of `dtype`: its own if floating point or</span>
-<span class="sd">    complex, otherwise the configured precision (averaging integer counts must not</span>
-<span class="sd">    truncate them, nor ignore the configured precision)."""</span>
+<span class="w">    </span><span class="sd">"""The dtype of an average, or of binned sums, of an array of `dtype`: its own if</span>
+<span class="sd">    floating point or complex, otherwise the configured precision (integer counts</span>
+<span class="sd">    must not be truncated or wrap around, nor ignore the configured precision)."""</span>
     <span class="n">dtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">dtype</span> <span class="k">if</span> <span class="n">_is_inexact</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span> <span class="k">else</span> <span class="n">get_dtype</span><span class="p">(</span><span class="nb">complex</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
@@ -2048,6 +2048,20 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="c1"># ]</span>
 
         <span class="n">artist_type</span> <span class="o">=</span> <span class="n">LinesArtist</span>
+
+        <span class="c1"># A measurement without base axes is plotted along one of its ensemble axes,</span>
+        <span class="c1"># which is overlaid: by default the last one that is not exploded.</span>
+        <span class="n">overlaid</span><span class="p">,</span> <span class="n">exploded</span> <span class="o">=</span> <span class="n">_validate_axes_types</span><span class="p">(</span>
+            <span class="n">overlay</span><span class="p">,</span> <span class="n">explode</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">overlaid</span><span class="p">:</span>
+            <span class="n">free</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ensemble_shape</span><span class="p">))</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">exploded</span><span class="p">]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">free</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">"every ensemble axis is exploded, so none is left to plot along; "</span>
+                    <span class="s2">"leave one out of `explode`"</span>
+                <span class="p">)</span>
+            <span class="n">overlay</span> <span class="o">=</span> <span class="p">(</span><span class="n">free</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],)</span>
 
         <span class="n">visualization</span> <span class="o">=</span> <span class="n">Visualization</span><span class="p">(</span>
             <span class="n">measurement</span><span class="o">=</span><span class="bp">self</span><span class="p">,</span>
@@ -5703,6 +5717,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">sensitivity</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+        <span class="n">dtype</span> <span class="o">=</span> <span class="n">_averaged_dtype</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">sensitivity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">weights</span> <span class="o">=</span> <span class="n">_radial_weight_map</span><span class="p">(</span>
@@ -5741,14 +5756,18 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="p">)[</span><span class="o">...</span><span class="p">,</span> <span class="n">flat_indices</span><span class="p">]</span>
 
         <span class="c1"># The sums keep the precision of the patterns, as _AbstractRadialDetector's</span>
-        <span class="c1"># declared output dtype does (the real counterpart of the waves' precision).</span>
-        <span class="n">fp_dtype</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span>
+        <span class="c1"># declared output dtype does (the real counterpart of the waves' precision),</span>
+        <span class="c1"># whatever the precision of a sensitivity. Integer counts are summed in the</span>
+        <span class="c1"># configured precision: their own type wraps around (uint8, uint16), and the</span>
+        <span class="c1"># GPU kernel reads floating point.</span>
+        <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">dtype</span><span class="p">:</span>
+            <span class="n">array</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span>
             <span class="p">(</span>
                 <span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
                 <span class="n">n_bins</span><span class="p">,</span>
             <span class="p">),</span>
-            <span class="n">dtype</span><span class="o">=</span><span class="n">fp_dtype</span><span class="p">,</span>
+            <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span>
         <span class="p">)</span>
 
         <span class="k">if</span> <span class="n">xp</span> <span class="ow">is</span> <span class="n">cp</span><span class="p">:</span>
@@ -5859,7 +5878,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">-</span> <span class="mi">2</span><span class="p">,</span>
                     <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
                 <span class="p">),</span>
-                <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span>
+                <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">_averaged_dtype</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">array</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_radial_binning</span><span class="p">(</span>

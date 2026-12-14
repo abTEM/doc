@@ -620,7 +620,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-model-phonon">A model phonon</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-energy-resolved-ensemble">The energy-resolved ensemble</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#coherent-incoherent-and-diffuse-intensity">Coherent, incoherent and diffuse intensity</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#total-elastic-and-diffuse-intensity">Total, elastic and diffuse intensity</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-momentum-resolved-spectrum">The momentum-resolved spectrum</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#loss-and-gain-sides">Loss and gain sides</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#slit-and-disk-detectors">Slit and disk detectors</a></li>
@@ -655,8 +655,8 @@ document.addEventListener("DOMContentLoaded", () => {
 </div>
 <section class="tex2jax_ignore mathjax_ignore" id="phonon-loss-spectroscopy">
 <span id="tutorials-phonon-loss"></span><h1>Phonon-loss spectroscopy<a class="headerlink" href="#phonon-loss-spectroscopy" title="Link to this heading">#</a></h1>
-<p>In a standard <a class="reference internal" href="../walkthrough/frozen_phonons.html#walkthrough-frozen-phonons"><span class="std std-ref">frozen-phonon</span></a> simulation, a set of configurations sampling the thermal displacements is averaged incoherently. The diffuse part of that average — the difference between the incoherent and the coherent sum — is the thermal diffuse scattering (TDS), and it lumps together every phonon the electron could have excited, at every energy.</p>
-<p>Since version <code class="docutils literal notranslate"><span class="pre">1.1.0</span></code>, <em>ab</em>TEM can resolve that signal in energy. Instead of a single set of configurations, an <code class="docutils literal notranslate"><span class="pre">EnergyResolvedAtomsEnsemble</span></code> holds one <em>group</em> of configurations per energy bin, so the TDS decomposition can be applied bin by bin. The result is a set of energy-resolved diffraction patterns, from which <code class="docutils literal notranslate"><span class="pre">momentum_resolved_spectrum</span></code> builds the momentum-resolved spectrum <span class="math notranslate nohighlight">\(S(q, E)\)</span> measured in vibrational EELS.</p>
+<p>In a standard <a class="reference internal" href="../walkthrough/frozen_phonons.html#walkthrough-frozen-phonons"><span class="std std-ref">frozen-phonon</span></a> simulation, a set of configurations sampling the thermal displacements is averaged incoherently. The diffuse part of that average — the difference between the total intensity and the intensity of the mean wave — is the thermal diffuse scattering (TDS), and it lumps together every phonon the electron could have excited, at every energy.</p>
+<p>Since version <code class="docutils literal notranslate"><span class="pre">1.1.0</span></code>, <em>ab</em>TEM can resolve that signal in energy. Instead of a single set of configurations, an <code class="docutils literal notranslate"><span class="pre">EnergyResolvedAtomsEnsemble</span></code> holds one <em>group</em> of configurations per energy bin, so the decomposition into total, elastic and diffuse intensity can be applied bin by bin. The result is a set of energy-resolved diffraction patterns, from which <code class="docutils literal notranslate"><span class="pre">momentum_resolved_spectrum</span></code> builds the momentum-resolved spectrum <span class="math notranslate nohighlight">\(S(q, E)\)</span> measured in vibrational EELS.</p>
 <p>The energy resolution comes entirely from how the configurations are made: <em>ab</em>TEM does not calculate the phonons. The displacement patterns and the energy assigned to each group come from an external lattice-dynamics or molecular-dynamics calculation — or, as below, from a model.</p>
 <section id="a-model-phonon">
 <h2>A model phonon<a class="headerlink" href="#a-model-phonon" title="Link to this heading">#</a></h2>
@@ -699,7 +699,7 @@ q = 0.2469 1/Å,  E =  37.0 meV
 </div>
 </div>
 </div>
-<p>The configurations of one energy bin are snapshots of the same mode at sixteen random phases. We add a zero-energy bin holding copies of the undisplaced crystal — a bin with no phonon, which is required by the thermal weighting further below and which serves as a useful check: its diffuse intensity must vanish exactly.</p>
+<p>The configurations of one energy bin are snapshots of the same mode at sixteen random phases. We add a zero-energy bin holding copies of the undisplaced crystal — a bin with no phonon, which is required by the thermal weighting further below and which serves as a useful check: its diffuse intensity must vanish, up to floating-point rounding.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">amplitude</span> <span class="o">=</span> <span class="mf">0.1</span>  <span class="c1"># Å</span>
@@ -753,7 +753,7 @@ q = 0.2469 1/Å,  E =  37.0 meV
 </section>
 <section id="the-energy-resolved-ensemble">
 <h2>The energy-resolved ensemble<a class="headerlink" href="#the-energy-resolved-ensemble" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">EnergyResolvedAtomsEnsemble</span></code> wraps the snapshots together with the energy of each group. We set <code class="docutils literal notranslate"><span class="pre">ensemble_mean=False</span></code>, since the TDS decomposition needs the individual configurations rather than their average.</p>
+<p><code class="docutils literal notranslate"><span class="pre">EnergyResolvedAtomsEnsemble</span></code> wraps the snapshots together with the energy of each group. We set <code class="docutils literal notranslate"><span class="pre">ensemble_mean=False</span></code>, since the decomposition into total, elastic and diffuse intensity needs the individual configurations rather than their average.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">ensemble</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">EnergyResolvedAtomsEnsemble</span><span class="p">(</span>
@@ -779,9 +779,7 @@ q = 0.2469 1/Å,  E =  37.0 meV
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">potential</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">Potential</span><span class="p">(</span>
-    <span class="n">ensemble</span><span class="p">,</span> <span class="n">sampling</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="n">slice_thickness</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="n">projection</span><span class="o">=</span><span class="s2">"finite"</span>
-<span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">potential</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">Potential</span><span class="p">(</span><span class="n">ensemble</span><span class="p">,</span> <span class="n">projection</span><span class="o">=</span><span class="s2">"finite"</span><span class="p">)</span>
 
 <span class="n">exit_waves</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">PlaneWave</span><span class="p">(</span><span class="n">energy</span><span class="o">=</span><span class="mf">100e3</span><span class="p">)</span><span class="o">.</span><span class="n">multislice</span><span class="p">(</span><span class="n">potential</span><span class="p">)</span><span class="o">.</span><span class="n">compute</span><span class="p">()</span>
 
@@ -801,11 +799,12 @@ RealSpaceAxis      y [Å]             0.00 0.05 ... 16.15
 </div>
 </div>
 </section>
-<section id="coherent-incoherent-and-diffuse-intensity">
-<h2>Coherent, incoherent and diffuse intensity<a class="headerlink" href="#coherent-incoherent-and-diffuse-intensity" title="Link to this heading">#</a></h2>
+<section id="total-elastic-and-diffuse-intensity">
+<h2>Total, elastic and diffuse intensity<a class="headerlink" href="#total-elastic-and-diffuse-intensity" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">phonon_loss_diffraction_patterns</span></code> collapses the frozen-phonon axis into the usual decomposition, one energy bin at a time:</p>
-<p><span class="math notranslate nohighlight">\(I_{\mathrm{coherent}} = \left| \frac{1}{N}\sum_j \mathcal{F} \psi_j \right|^2 \quad , \qquad I_{\mathrm{incoherent}} = \frac{1}{N} \sum_j \left| \mathcal{F} \psi_j \right|^2 \quad , \qquad I_{\mathrm{tds}} = I_{\mathrm{incoherent}} - I_{\mathrm{coherent}} \quad .\)</span></p>
-<p>Passing <code class="docutils literal notranslate"><span class="pre">components=&quot;all&quot;</span></code> returns all three stacked along a new leading axis, in the order <code class="docutils literal notranslate"><span class="pre">total</span></code> (<span class="math notranslate nohighlight">\(I_{\mathrm{incoherent}}\)</span>), <code class="docutils literal notranslate"><span class="pre">elastic</span></code> (<span class="math notranslate nohighlight">\(I_{\mathrm{coherent}}\)</span>) and <code class="docutils literal notranslate"><span class="pre">diffuse</span></code> (<span class="math notranslate nohighlight">\(I_{\mathrm{tds}}\)</span>). Below we show them for the mode at the zone boundary: the coherent part holds the Bragg reflections of the average lattice, while the diffuse part holds the phonon satellites at <span class="math notranslate nohighlight">\(\vec{G} \pm \vec{q}\)</span>.</p>
+<p><span class="math notranslate nohighlight">\(I_{\mathrm{total}} = \frac{1}{N} \sum_j \left| \mathcal{F} \psi_j \right|^2 \quad , \qquad I_{\mathrm{elastic}} = \left| \frac{1}{N}\sum_j \mathcal{F} \psi_j \right|^2 \quad , \qquad I_{\mathrm{diffuse}} = I_{\mathrm{total}} - I_{\mathrm{elastic}} \quad .\)</span></p>
+<p>The <code class="docutils literal notranslate"><span class="pre">components</span></code> argument selects them: <code class="docutils literal notranslate"><span class="pre">&quot;diffuse&quot;</span></code> is the default, and <code class="docutils literal notranslate"><span class="pre">components=&quot;all&quot;</span></code> returns all three stacked along a new leading axis, in the order total, elastic, diffuse. Below we show them for the mode at the zone boundary: the elastic part holds the Bragg reflections of the average lattice, while the diffuse part holds the phonon satellites at <span class="math notranslate nohighlight">\(\vec{G} \pm \vec{q}\)</span>.</p>
+<p>The same decomposition is available without an energy axis, for any exit waves with a frozen-phonon axis, as <code class="docutils literal notranslate"><span class="pre">abtem.elastic_diffuse_diffraction_patterns</span></code> or the <code class="docutils literal notranslate"><span class="pre">Waves.elastic_diffuse_diffraction_patterns</span></code> method.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">dp_components</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">phonon_loss_diffraction_patterns</span><span class="p">(</span>
@@ -819,7 +818,7 @@ RealSpaceAxis      y [Å]             0.00 0.05 ... 16.15
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../../_images/35ebf446a1cfc7ee30717041d1ac882f1a7ff95ee3185d0e89c63b9befc43dfc.png" src="../../_images/35ebf446a1cfc7ee30717041d1ac882f1a7ff95ee3185d0e89c63b9befc43dfc.png" />
+<img alt="../../_images/1f4f8c080320bfe50e6318f6c9f4945c77fd1abd1e07c716e4c4a8721b689cae.png" src="../../_images/1f4f8c080320bfe50e6318f6c9f4945c77fd1abd1e07c716e4c4a8721b689cae.png" />
 </div>
 </div>
 </section>
@@ -828,25 +827,25 @@ RealSpaceAxis      y [Å]             0.00 0.05 ... 16.15
 <p>Keeping only the diffuse component, we sweep a detector outwards along <span class="math notranslate nohighlight">\(q\)</span> for every energy bin. <code class="docutils literal notranslate"><span class="pre">SpectralSlitDetector</span></code> integrates a rectangular strip of full width <code class="docutils literal notranslate"><span class="pre">width</span></code> perpendicular to the sweep direction; <code class="docutils literal notranslate"><span class="pre">momentum_resolved_spectrum</span></code> applies it to the energy-resolved patterns and returns a <code class="docutils literal notranslate"><span class="pre">MomentumResolvedSpectrum</span></code>, that is <span class="math notranslate nohighlight">\(S(q, E)\)</span>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">dp_tds</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">phonon_loss_diffraction_patterns</span><span class="p">(</span><span class="n">exit_waves</span><span class="p">)</span>  <span class="c1"># components="diffuse"</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">dp_diffuse</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">phonon_loss_diffraction_patterns</span><span class="p">(</span><span class="n">exit_waves</span><span class="p">)</span>  <span class="c1"># components="diffuse"</span>
 
 <span class="n">detector</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">SpectralSlitDetector</span><span class="p">(</span><span class="n">width</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">q_min</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">q_max</span><span class="o">=</span><span class="mf">19.0</span><span class="p">,</span> <span class="n">angle</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
 
-<span class="n">spectrum</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">momentum_resolved_spectrum</span><span class="p">(</span><span class="n">dp_tds</span><span class="p">,</span> <span class="n">detector</span><span class="p">)</span>
+<span class="n">spectrum</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">momentum_resolved_spectrum</span><span class="p">(</span><span class="n">dp_diffuse</span><span class="p">,</span> <span class="n">detector</span><span class="p">)</span>
 
 <span class="n">spectrum</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">cbar</span><span class="o">=</span><span class="kc">True</span><span class="p">);</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../../_images/6fd14da7eeeb4d1fd30ae1eb1a306196435ca7e351d87f8457940b0a3aa85ed3.png" src="../../_images/6fd14da7eeeb4d1fd30ae1eb1a306196435ca7e351d87f8457940b0a3aa85ed3.png" />
+<img alt="../../_images/a54c1043e57dc82152521a91be927ad8d4acd31871623b5d6089de5b72f1fba6.png" src="../../_images/a54c1043e57dc82152521a91be927ad8d4acd31871623b5d6089de5b72f1fba6.png" />
 </div>
 </div>
 <p>The dispersion we put in is recovered — twice. Each mode scatters intensity to <span class="math notranslate nohighlight">\(\vec{G} \pm \vec{q}\)</span> around <em>every</em> Bragg reflection, so the branch rising from the direct beam is mirrored by a branch descending towards the <span class="math notranslate nohighlight">\(\{200\}\)</span> reflection at <span class="math notranslate nohighlight">\(18.3 \ \mathrm{mrad}\)</span>. The two meet at the zone boundary, halfway between the reflections, where the satellites of the two coincide and the intensity is correspondingly higher.</p>
-<p>The zero-energy bin is empty, as it must be: with identical configurations the incoherent and coherent sums agree exactly and the diffuse intensity is zero.</p>
+<p>The zero-energy bin is empty, as it must be: with identical configurations the total and elastic intensities agree up to floating-point rounding, and the diffuse intensity is zero to that precision.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p><span class="math notranslate nohighlight">\(I_{\mathrm{tds}}\)</span> is the variance of the diffracted amplitude over the configurations of a bin, so at least two of them are required — a single configuration gives exactly zero, and <em>ab</em>TEM raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> rather than returning a silently empty result. Sixteen configurations, as used here, is few; a converged spectrum needs considerably more.</p>
+<p><span class="math notranslate nohighlight">\(I_{\mathrm{diffuse}}\)</span> is the variance of the diffracted amplitude over the configurations of a bin, so at least two of them are required — a single configuration gives exactly zero, and <em>ab</em>TEM raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> rather than returning a silently empty result. Sixteen configurations, as used here, is few; a converged spectrum needs considerably more. With <span class="math notranslate nohighlight">\(N\)</span> configurations the diffuse intensity is low by a factor <span class="math notranslate nohighlight">\((N - 1)/N\)</span>, which <code class="docutils literal notranslate"><span class="pre">unbiased=True</span></code> corrects; where it is much weaker than the total, <code class="docutils literal notranslate"><span class="pre">reduction_dtype=&quot;float64&quot;</span></code> keeps the subtraction precise.</p>
 </div>
 <p>Use <code class="docutils literal notranslate"><span class="pre">crop</span></code> to zoom in on part of the spectrum. Besides restricting the axes, it rescales the colour scale to the cropped region, which is what makes the weak low-<span class="math notranslate nohighlight">\(q\)</span> end visible here.</p>
 <div class="cell docutils container">
@@ -856,19 +855,19 @@ RealSpaceAxis      y [Å]             0.00 0.05 ... 16.15
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../../_images/8f07426825db2cd05823ee1d10ff59e350e83507e9a9e3e0d0c49678dc55594c.png" src="../../_images/8f07426825db2cd05823ee1d10ff59e350e83507e9a9e3e0d0c49678dc55594c.png" />
+<img alt="../../_images/fcf4b0d2731694b44738fef8be9291889780ff06d0088d2ef7e65f7142c5fb93.png" src="../../_images/fcf4b0d2731694b44738fef8be9291889780ff06d0088d2ef7e65f7142c5fb93.png" />
 </div>
 </div>
 </section>
 <section id="loss-and-gain-sides">
 <h2>Loss and gain sides<a class="headerlink" href="#loss-and-gain-sides" title="Link to this heading">#</a></h2>
 <p>A frozen-phonon calculation is classical: it produces the same diffuse intensity whether the electron loses energy to a phonon or gains energy from one, and a single multislice run per energy <em>magnitude</em> is all that is needed. Splitting that intensity into the physical loss (<span class="math notranslate nohighlight">\(+E\)</span>, a phonon is created) and gain (<span class="math notranslate nohighlight">\(-E\)</span>, a phonon is annihilated) sides is a quantum, temperature-dependent effect, given by detailed balance with the Bose-Einstein occupation <span class="math notranslate nohighlight">\(n = 1 / (e^{E / k_B T} - 1)\)</span>:</p>
-<p><span class="math notranslate nohighlight">\(I_{\mathrm{loss}}(+E) = I_{\mathrm{tds}}(E) \frac{n + 1}{2n + 1} \quad , \qquad I_{\mathrm{gain}}(-E) = I_{\mathrm{tds}}(E) \frac{n}{2n + 1} \quad .\)</span></p>
-<p>Passing a <code class="docutils literal notranslate"><span class="pre">temperature</span></code> applies this split, mirroring the energy axis about zero. The total weight at each energy magnitude is conserved, and the zero bin passes through unweighted.</p>
+<p><span class="math notranslate nohighlight">\(I_{\mathrm{loss}}(+E) = I_{\mathrm{diffuse}}(E) \frac{n + 1}{2n + 1} \quad , \qquad I_{\mathrm{gain}}(-E) = I_{\mathrm{diffuse}}(E) \frac{n}{2n + 1} \quad .\)</span></p>
+<p>Passing a <code class="docutils literal notranslate"><span class="pre">temperature</span></code> applies this split to the diffuse component, mirroring the energy axis about zero. The total weight at each energy magnitude is conserved, and the zero bin passes through unweighted.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">dp_weighted</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">phonon_loss_diffraction_patterns</span><span class="p">(</span>
-    <span class="n">exit_waves</span><span class="p">,</span> <span class="n">components</span><span class="o">=</span><span class="s2">"diffuse"</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">300.0</span>
+    <span class="n">exit_waves</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">300.0</span>
 <span class="p">)</span>
 
 <span class="n">spectrum_weighted</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">momentum_resolved_spectrum</span><span class="p">(</span><span class="n">dp_weighted</span><span class="p">,</span> <span class="n">detector</span><span class="p">)</span>
@@ -878,7 +877,7 @@ RealSpaceAxis      y [Å]             0.00 0.05 ... 16.15
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../../_images/41b9c8fbea5d4003c353284fe11f2c8083394a67f0bfb4164c9b0b40903cbc5c.png" src="../../_images/41b9c8fbea5d4003c353284fe11f2c8083394a67f0bfb4164c9b0b40903cbc5c.png" />
+<img alt="../../_images/cd873e6b7f86bf1587674977638a70defd726f1433ea3664135414da92797c52.png" src="../../_images/cd873e6b7f86bf1587674977638a70defd726f1433ea3664135414da92797c52.png" />
 </div>
 </div>
 <p>At room temperature <span class="math notranslate nohighlight">\(k_B T \approx 26 \ \mathrm{meV}\)</span> is comparable to the phonon energies here, so the gain side is only somewhat weaker than the loss side; it is suppressed much more strongly at low temperature or for higher-energy modes.</p>
@@ -892,14 +891,14 @@ RealSpaceAxis      y [Å]             0.00 0.05 ... 16.15
     <span class="n">outer</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">q_min</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">q_max</span><span class="o">=</span><span class="mf">19.0</span><span class="p">,</span> <span class="n">angle</span><span class="o">=</span><span class="mf">0.0</span>
 <span class="p">)</span>
 
-<span class="n">spectrum_annular</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">momentum_resolved_spectrum</span><span class="p">(</span><span class="n">dp_tds</span><span class="p">,</span> <span class="n">annular_detector</span><span class="p">)</span>
+<span class="n">spectrum_annular</span> <span class="o">=</span> <span class="n">abtem</span><span class="o">.</span><span class="n">momentum_resolved_spectrum</span><span class="p">(</span><span class="n">dp_diffuse</span><span class="p">,</span> <span class="n">annular_detector</span><span class="p">)</span>
 
 <span class="n">spectrum_annular</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">cbar</span><span class="o">=</span><span class="kc">True</span><span class="p">);</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../../_images/80738cb0bd6aaf99a4366f15350b352b9da31294d79c7e6421fe800daf5eb5e7.png" src="../../_images/80738cb0bd6aaf99a4366f15350b352b9da31294d79c7e6421fe800daf5eb5e7.png" />
+<img alt="../../_images/587754205ca0f4d78d105103fe2d9721cda616ba751a60deb4200dbd2c5ea3ee.png" src="../../_images/587754205ca0f4d78d105103fe2d9721cda616ba751a60deb4200dbd2c5ea3ee.png" />
 </div>
 </div>
 <div class="admonition note">
@@ -981,7 +980,7 @@ RealSpaceAxis      y [Å]             0.00 0.05 ... 16.15
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-model-phonon">A model phonon</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-energy-resolved-ensemble">The energy-resolved ensemble</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#coherent-incoherent-and-diffuse-intensity">Coherent, incoherent and diffuse intensity</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#total-elastic-and-diffuse-intensity">Total, elastic and diffuse intensity</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-momentum-resolved-spectrum">The momentum-resolved spectrum</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#loss-and-gain-sides">Loss and gain sides</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#slit-and-disk-detectors">Slit and disk detectors</a></li>

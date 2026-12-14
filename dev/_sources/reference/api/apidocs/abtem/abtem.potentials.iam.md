@@ -283,6 +283,15 @@ Bases: {py:obj}`abtem.potentials.iam._PotentialBuilder`
 :parser: rst
 ```
 
+````{py:method} build(...) -> abtem.potentials.iam.FieldArray
+:canonical: abtem.potentials.iam.CrystalPotential.build
+
+```{autodoc2-docstring} abtem.potentials.iam.CrystalPotential.build
+:parser: rst
+```
+
+````
+
 ````{py:property} correct_surfaces
 :canonical: abtem.potentials.iam.CrystalPotential.correct_surfaces
 :type: bool
@@ -352,6 +361,16 @@ Bases: {py:obj}`abtem.potentials.iam._PotentialBuilder`
 :canonical: abtem.potentials.iam.CrystalPotential.match_grid
 
 ```{autodoc2-docstring} abtem.potentials.iam.CrystalPotential.match_grid
+:parser: rst
+```
+
+````
+
+````{py:property} mixing
+:canonical: abtem.potentials.iam.CrystalPotential.mixing
+:type: str
+
+```{autodoc2-docstring} abtem.potentials.iam.CrystalPotential.mixing
 :parser: rst
 ```
 

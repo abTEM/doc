@@ -747,9 +747,11 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">    Numbers, and tuples, lists and arrays of numbers, are equal when their</span>
 <span class="sd">    shapes and their values are: integers exactly, any other number to the</span>
 <span class="sd">    default tolerance of `np.allclose`. A list equals a tuple of the same values.</span>
-<span class="sd">    A list or tuple holding abTEM objects (`EqualityMixin`), at any depth, is</span>
-<span class="sd">    decided by `==` on the container alone: it does not equal a tuple of the</span>
-<span class="sd">    same objects, and the numbers in it compare exactly.</span>
+<span class="sd">    A list, tuple or dict that `==` does not find equal and that NumPy cannot</span>
+<span class="sd">    compare whole, such as one holding arrays, delayed values or abTEM objects</span>
+<span class="sd">    (`EqualityMixin`), is compared item by item by these rules: it equals a list</span>
+<span class="sd">    or tuple of the same length, or a dict with the same keys, whose items equal</span>
+<span class="sd">    its own.</span>
 
 <span class="sd">    A lazy (dask) attribute decides nothing: comparing its values would run its</span>
 <span class="sd">    graph, discard the result and let an error from inside the graph escape</span>
@@ -764,92 +766,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     <span class="n">undecided</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">a</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="c1"># print(key)</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">exclude</span><span class="p">:</span>
             <span class="k">continue</span>
 
         <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">b</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">False</span>
-        <span class="n">other</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
 
-        <span class="k">if</span> <span class="n">is_dask_collection</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="n">is_dask_collection</span><span class="p">(</span><span class="n">other</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">_is_same_dask_collection</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
-                <span class="k">continue</span>
-            <span class="c1"># A delayed value has no shape: its attributes are delayed too.</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Delayed</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Delayed</span><span class="p">):</span>
-                <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
-                    <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">equal</span> <span class="o">=</span> <span class="n">values_equal</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">equal</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">undecided</span> <span class="o">=</span> <span class="n">undecided</span> <span class="ow">or</span> <span class="n">key</span>
-            <span class="k">continue</span>
-
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EqualityMixin</span><span class="p">):</span>
-            <span class="c1"># Arrays of different shapes differ, decided before the values are</span>
-            <span class="c1"># compared: a backend can raise its own error for operands that do not</span>
-            <span class="c1"># broadcast, and one that does broadcast would compare equal.</span>
-            <span class="n">shapes</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">shapes</span><span class="p">)</span> <span class="ow">and</span> <span class="n">shapes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">shapes</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
-                <span class="k">return</span> <span class="kc">False</span>
-
-        <span class="k">try</span><span class="p">:</span>
-            <span class="c1"># A held EqualityMixin is compared with its own __eq__, which applies</span>
-            <span class="c1"># its `_eq_exclude` and any check a subclass adds (SliceIndexedAtoms'</span>
-            <span class="c1"># slice index), and decides every comparison it cannot make itself,</span>
-            <span class="c1"># so an error it raises is a defect and escapes when the object is</span>
-            <span class="c1"># an attribute itself; held in a list, tuple or dict, the value is</span>
-            <span class="c1"># the container and the error is a difference. Lazy content below,</span>
-            <span class="c1"># in a held object, list or dict, is deferred like a lazy attribute.</span>
-            <span class="c1"># Any other value raises `TypeError` or `ValueError` when `==`</span>
-            <span class="c1"># cannot reduce its comparison: a list or dict holding arrays,</span>
-            <span class="c1"># arrays on two devices, or an ndarray against a list of array</span>
-            <span class="c1"># objects (`_TooManyIndicesError`, from the `ArrayObject.__getitem__`</span>
-            <span class="c1"># NumPy calls to convert it). That is a difference. A `KeyError`</span>
-            <span class="c1"># escapes for any attribute.</span>
-            <span class="n">equal</span> <span class="o">=</span> <span class="n">value</span> <span class="o">==</span> <span class="n">other</span>
-        <span class="k">except</span> <span class="n">LazyComparisonError</span><span class="p">:</span>
-            <span class="n">undecided</span> <span class="o">=</span> <span class="n">undecided</span> <span class="ow">or</span> <span class="n">key</span>
-            <span class="k">continue</span>
-        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">_TooManyIndicesError</span><span class="p">):</span>
-            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EqualityMixin</span><span class="p">):</span>
-                <span class="k">raise</span>
-            <span class="k">return</span> <span class="kc">False</span>
-
-        <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmptyEnsemble</span>
-
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EmptyEnsemble</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">EmptyEnsemble</span><span class="p">):</span>
-            <span class="c1"># `continue`, not `return True`: two EmptyEnsembles make THIS</span>
-            <span class="c1"># attribute equal, not the whole object. Returning here skipped</span>
-            <span class="c1"># every remaining attribute, so two objects differing in anything</span>
-            <span class="c1"># declared after an EmptyEnsemble compared equal. Latent today --</span>
-            <span class="c1"># nothing in abtem/ instantiates EmptyEnsemble or its subclass</span>
-            <span class="c1"># EmptyTransform -- but demonstrable on any class that holds one.</span>
-            <span class="k">continue</span>
-
-        <span class="c1"># with warnings.catch_warnings():</span>
-        <span class="c1"># warnings.filterwarnings("ignore", category=np.VisibleDeprecationWarning)</span>
-
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EqualityMixin</span><span class="p">):</span>
-            <span class="c1"># A tolerance is for floating-point round-off; integers (seeds,</span>
-            <span class="c1"># counts, indices) compare without one. Both comparisons broadcast,</span>
-            <span class="c1"># so the shapes must match as well: (5,) is not (5, 5).</span>
-            <span class="n">compare</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">np</span><span class="o">.</span><span class="n">equal</span> <span class="k">if</span> <span class="n">_is_integral</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_integral</span><span class="p">(</span><span class="n">other</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span>
-            <span class="p">)</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">equal</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">compare</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">))</span> <span class="ow">and</span> <span class="n">_shape</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">==</span> <span class="n">_shape</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
-            <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="n">_TooManyIndicesError</span><span class="p">):</span>
-                <span class="c1"># NumPy cannot convert the values (`_TooManyIndicesError`: a list</span>
-                <span class="c1"># holding array objects, which it indexes); `==` gave the verdict.</span>
-                <span class="k">pass</span>
-        <span class="c1"># else:</span>
-        <span class="c1">#    equal = safe_equality(value, b.__dict__[key])</span>
-        <span class="c1"># `np.all`, not `equal is False`. The identity test only catches the</span>
-        <span class="c1"># `False` singleton, and several producers here return something else:</span>
-        <span class="c1"># ase.Atoms.__eq__ returns numpy.bool_, and `np.False_ is False` is</span>
-        <span class="c1"># False, so a genuine difference was silently dropped -- two Potentials</span>
-        <span class="c1"># whose atoms differ by 1.234 A compared EQUAL. A `==` on arrays that</span>
-        <span class="c1"># np.allclose then failed to reduce leaves an array here too.</span>
-        <span class="c1"># np.all handles bool, numpy.bool_ and array alike.</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">equal</span><span class="p">):</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">equal</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">False</span>
 
     <span class="k">if</span> <span class="n">undecided</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -859,6 +785,110 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="s2">"objects (.compute() for a lazy array object) instead of lazy ones"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="kc">True</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_items_equal</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""`values_equal` item by item, for two lists or tuples of the same length or</span>
+<span class="sd">    two dicts with the same keys; `False` for any other pair."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">!=</span> <span class="n">other</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">pairs</span> <span class="o">=</span> <span class="p">[(</span><span class="n">value</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">other</span><span class="p">[</span><span class="n">key</span><span class="p">])</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">value</span><span class="p">]</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">other</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">pairs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="n">undecided</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">item</span><span class="p">,</span> <span class="n">other_item</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">:</span>
+        <span class="n">equal</span> <span class="o">=</span> <span class="n">values_equal</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">other_item</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">equal</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">undecided</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">equal</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">undecided</span> <span class="k">else</span> <span class="kc">True</span>
+
+
+<div class="viewcode-block" id="values_equal">
+<a class="viewcode-back" href="../../../reference/api/apidocs/abtem/abtem.core.utils.html#abtem.core.utils.values_equal">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">values_equal</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Whether two attribute values are equal by the rules of `safe_equality`, or</span>
+<span class="sd">    `None` when lazy content leaves it undecided."""</span>
+    <span class="k">if</span> <span class="n">is_dask_collection</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="n">is_dask_collection</span><span class="p">(</span><span class="n">other</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">_is_same_dask_collection</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="c1"># A delayed value has no shape: its attributes are delayed too.</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Delayed</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Delayed</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+                <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EqualityMixin</span><span class="p">):</span>
+        <span class="c1"># Arrays of different shapes differ, decided before the values are</span>
+        <span class="c1"># compared: a backend can raise its own error for operands that do not</span>
+        <span class="c1"># broadcast, and one that does broadcast would compare equal.</span>
+        <span class="n">shapes</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="s2">"shape"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">shapes</span><span class="p">)</span> <span class="ow">and</span> <span class="n">shapes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">shapes</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="c1"># A held EqualityMixin is compared with its own __eq__, which applies</span>
+        <span class="c1"># its `_eq_exclude` and any check a subclass adds, and decides every</span>
+        <span class="c1"># comparison it cannot make itself, so an error it raises is a defect</span>
+        <span class="c1"># and escapes. Lazy content in a held object is deferred like a lazy</span>
+        <span class="c1"># attribute. Any other value raises `TypeError` or `ValueError` when</span>
+        <span class="c1"># `==` cannot reduce its comparison: a list or dict holding arrays or</span>
+        <span class="c1"># delayed values, which is compared item by item, and arrays on two</span>
+        <span class="c1"># devices or an ndarray against a list of array objects</span>
+        <span class="c1"># (`_TooManyIndicesError`, from the `ArrayObject.__getitem__` NumPy</span>
+        <span class="c1"># calls to convert it), which differ. A `KeyError` escapes.</span>
+        <span class="n">equal</span> <span class="o">=</span> <span class="n">value</span> <span class="o">==</span> <span class="n">other</span>
+    <span class="k">except</span> <span class="n">LazyComparisonError</span><span class="p">:</span>
+        <span class="c1"># `==` on a list or dict stops at its first lazy item: a later item can</span>
+        <span class="c1"># still differ.</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="n">_items_equal</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">_TooManyIndicesError</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EqualityMixin</span><span class="p">):</span>
+            <span class="k">raise</span>
+        <span class="k">return</span> <span class="n">_items_equal</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmptyEnsemble</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EmptyEnsemble</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">EmptyEnsemble</span><span class="p">):</span>
+        <span class="c1"># Two EmptyEnsembles make this value equal, not the whole object.</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">EqualityMixin</span><span class="p">):</span>
+        <span class="c1"># A tolerance is for floating-point round-off; integers (seeds,</span>
+        <span class="c1"># counts, indices) compare without one. Both comparisons broadcast,</span>
+        <span class="c1"># so the shapes must match as well: (5,) is not (5, 5).</span>
+        <span class="n">compare</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">equal</span> <span class="k">if</span> <span class="n">_is_integral</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_integral</span><span class="p">(</span><span class="n">other</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span>
+        <span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">equal</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">compare</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">))</span> <span class="ow">and</span> <span class="n">_shape</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">==</span> <span class="n">_shape</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">NotImplementedError</span><span class="p">,</span> <span class="n">_TooManyIndicesError</span><span class="p">):</span>
+            <span class="c1"># NumPy cannot compare the values whole: numbers and arrays in one</span>
+            <span class="c1"># list (`ValueError`), or a list holding array objects, which it</span>
+            <span class="c1"># indexes (`_TooManyIndicesError`), or does arithmetic on when they</span>
+            <span class="c1"># have only ensemble axes (`NotImplementedError`, for another</span>
+            <span class="c1"># operand). A container `==` did not find equal is compared item by</span>
+            <span class="c1"># item; any other value keeps the verdict of `==`.</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">dict</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">equal</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">_items_equal</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span>
+    <span class="c1"># `np.all`, not `equal is False`. The identity test only catches the</span>
+    <span class="c1"># `False` singleton, and several producers here return something else:</span>
+    <span class="c1"># ase.Atoms.__eq__ returns numpy.bool_, and `np.False_ is False` is</span>
+    <span class="c1"># False, so a genuine difference was silently dropped -- two Potentials</span>
+    <span class="c1"># whose atoms differ by 1.234 A compared EQUAL. A `==` on arrays that</span>
+    <span class="c1"># np.allclose then failed to reduce leaves an array here too.</span>
+    <span class="c1"># np.all handles bool, numpy.bool_ and array alike.</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">equal</span><span class="p">))</span></div>
 
 
 

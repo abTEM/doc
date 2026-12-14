@@ -754,6 +754,47 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="k">return</span> <span class="kc">False</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_nest_variables</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">names</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Nest environment variables into a config dict.</span>
+
+<span class="sd">    A variable for a key inside a section wins over one that sets the section to a</span>
+<span class="sd">    value, whatever the order of the environment: the latter is dropped, with a</span>
+<span class="sd">    warning that names both. The remaining keys are applied shallowest first, so</span>
+<span class="sd">    that a deeper key also overrides the same key in a section given as a dict.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    d : dict</span>
+<span class="sd">        The values of the variables by dotted key.</span>
+<span class="sd">    names : Mapping[str, str]</span>
+<span class="sd">        The name of the variable of each key of ``d``.</span>
+<span class="sd">    env : Mapping[str, str]</span>
+<span class="sd">        The environment the variables come from.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    config : dict</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">d</span><span class="p">):</span>
+        <span class="n">deeper</span> <span class="o">=</span> <span class="p">[</span><span class="n">other</span> <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">d</span> <span class="k">if</span> <span class="n">other</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">key</span> <span class="o">+</span> <span class="s2">"."</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="n">deeper</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">):</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">names</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">env</span><span class="p">[</span><span class="n">names</span><span class="p">[</span><span class="n">key</span><span class="p">]]</span><span class="si">}</span><span class="s2"> is ignored: </span><span class="si">{</span><span class="n">names</span><span class="p">[</span><span class="n">deeper</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span><span class="si">}</span><span class="s2"> sets "</span>
+                <span class="s2">"a key inside that section."</span><span class="p">,</span>
+                <span class="ne">UserWarning</span><span class="p">,</span>
+                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">del</span> <span class="n">d</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+
+    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="nb">set</span><span class="p">(</span>
+        <span class="nb">dict</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="s2">"."</span><span class="p">))),</span>
+        <span class="n">config</span><span class="o">=</span><span class="n">result</span><span class="p">,</span>
+        <span class="n">lock</span><span class="o">=</span><span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">(),</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span>
+
+
 <div class="viewcode-block" id="collect_env">
 <a class="viewcode-back" href="../../../reference/api/apidocs/abtem/abtem.core.config.html#abtem.core.config.collect_env">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">collect_env</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
@@ -766,6 +807,11 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">    -  Lower-cases the key text</span>
 <span class="sd">    -  Treats ``__`` (double-underscore) as nested access</span>
 <span class="sd">    -  Calls ``ast.literal_eval`` on the value</span>
+
+<span class="sd">    When ``ABTEM_FOO=1`` and ``ABTEM_FOO__BAR=2`` are both set, the variable of the</span>
+<span class="sd">    key wins whatever the order of the environment: ``ABTEM_FOO`` is ignored with</span>
+<span class="sd">    a warning. A section given as a dict (``ABTEM_FOO="{'bar': 1}"``) is kept, and</span>
+<span class="sd">    the variable of the key overrides its entry (see :func:`_nest_variables`).</span>
 
 <span class="sd">    ``ABTEM_CONFIG`` and ``ABTEM_ROOT_CONFIG`` are excluded even though they</span>
 <span class="sd">    carry the ``ABTEM_`` prefix: they control where :func:`collect` looks for</span>
@@ -785,15 +831,13 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">env</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span>
 
-    <span class="n">d</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="n">name</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">ENV_PREFIX</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">):</span> <span class="n">interpret_value</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">ENV_PREFIX</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"__"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">):</span> <span class="n">name</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">env</span>
         <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">ENV_PREFIX</span><span class="p">)</span> <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_CONTROL_ENV_VARS</span>
     <span class="p">}</span>
-
-    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="nb">set</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">result</span><span class="p">,</span> <span class="n">lock</span><span class="o">=</span><span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">())</span>
-    <span class="k">return</span> <span class="n">result</span></div>
+    <span class="n">d</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">interpret_value</span><span class="p">(</span><span class="n">env</span><span class="p">[</span><span class="n">name</span><span class="p">])</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="k">return</span> <span class="n">_nest_variables</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span></div>
 
 
 
@@ -827,6 +871,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">env</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span>
 
     <span class="n">d</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">LEGACY_ENV_PREFIX</span><span class="p">):</span>
             <span class="k">continue</span>
@@ -845,10 +890,9 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">d</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">interpret_value</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="n">names</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">name</span>
 
-    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="nb">set</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">result</span><span class="p">,</span> <span class="n">lock</span><span class="o">=</span><span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">())</span>
-    <span class="k">return</span> <span class="n">result</span></div>
+    <span class="k">return</span> <span class="n">_nest_variables</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span></div>
 
 
 

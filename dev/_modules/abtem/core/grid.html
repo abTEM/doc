@@ -613,8 +613,8 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Whether grids abTEM derives on its own are rounded to fast FFT lengths.</span>
 
-<span class="sd">    This covers grids abTEM chooses without a user-supplied sampling, such as</span>
-<span class="sd">    ``Potential(..., sampling='auto')``. Grids derived from a numeric sampling</span>
+<span class="sd">    This covers grids abTEM chooses itself, such as the grid of a ``Potential``</span>
+<span class="sd">    commensurate with its atoms. Grids that `Grid` derives from a numeric sampling</span>
 <span class="sd">    are governed separately (they are only rounded in the ``'always'`` mode),</span>
 <span class="sd">    because rounding those changes the result of an existing script.</span>
 <span class="sd">    """</span>
@@ -729,15 +729,10 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">        that is matched to this one and has an explicit `gpts` or `sampling` of its</span>
 <span class="sd">        own overrides them, instead of the other way around. Setting the `gpts` or</span>
 <span class="sd">        `sampling` clears this. Default is False.</span>
-<span class="sd">    gpts_are_auto : bool</span>
-<span class="sd">        If true the gpts were requested as 'auto'. Unlike a default, an explicit</span>
-<span class="sd">        `gpts` or `sampling` of a grid that is matched to this one does not override</span>
-<span class="sd">        them, but it is warned about. Setting the `gpts` or `sampling` clears this.</span>
-<span class="sd">        Default is False.</span>
 <span class="sd">    """</span>
 
     <span class="c1"># Where the gpts came from is bookkeeping, not part of the grid.</span>
-    <span class="n">_eq_exclude</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_gpts_is_default"</span><span class="p">,</span> <span class="s2">"_gpts_are_auto"</span><span class="p">,</span> <span class="s2">"_gpts_adopted"</span><span class="p">)</span>
+    <span class="n">_eq_exclude</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_gpts_is_default"</span><span class="p">,</span> <span class="s2">"_gpts_adopted"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -751,7 +746,6 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">lock_sampling</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">fft_grid</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">gpts_is_default</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="n">gpts_are_auto</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_dimensions</span> <span class="o">=</span> <span class="n">dimensions</span>
         <span class="c1"># Only a grid that is Fourier transformed benefits from a fast FFT</span>
@@ -781,7 +775,6 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="bp">self</span><span class="o">.</span><span class="n">_lock_gpts</span> <span class="o">=</span> <span class="n">lock_gpts</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lock_sampling</span> <span class="o">=</span> <span class="n">lock_sampling</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_gpts_is_default</span> <span class="o">=</span> <span class="n">gpts_is_default</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_gpts_are_auto</span> <span class="o">=</span> <span class="n">gpts_are_auto</span>
         <span class="c1"># Whether the gpts were taken from another grid in `match`, in which case</span>
         <span class="c1"># they are not something this grid asked for.</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_gpts_adopted</span> <span class="o">=</span> <span class="kc">False</span>
@@ -858,14 +851,8 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="w">        </span><span class="sd">"""Whether the gpts were chosen automatically and yield to an explicit grid."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_gpts_is_default</span>
 
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">gpts_are_auto</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Whether the gpts were requested as 'auto'."""</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_gpts_are_auto</span>
-
     <span class="k">def</span><span class="w"> </span><span class="nf">_clear_gpts_origin</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_gpts_is_default</span> <span class="o">=</span> <span class="kc">False</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_gpts_are_auto</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_gpts_adopted</span> <span class="o">=</span> <span class="kc">False</span>
 
     <span class="nd">@property</span>
@@ -1049,16 +1036,6 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gpts</span> <span class="o">!=</span> <span class="n">other</span><span class="o">.</span><span class="n">gpts</span><span class="p">):</span>
                 <span class="n">other</span><span class="o">.</span><span class="n">gpts</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span>
         <span class="k">elif</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gpts</span> <span class="o">!=</span> <span class="n">other</span><span class="o">.</span><span class="n">gpts</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">explicit</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_auto_gpts</span><span class="p">(</span><span class="n">other</span><span class="p">):</span>
-                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"The grid requested for the waves (gpts=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="si">}</span><span class="s2">) is "</span>
-                    <span class="sa">f</span><span class="s2">"overridden by the potential, which was given sampling='auto' "</span>
-                    <span class="sa">f</span><span class="s2">"(gpts=</span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="n">gpts</span><span class="si">}</span><span class="s2">). Leave the `sampling` and `gpts` of the "</span>
-                    <span class="sa">f</span><span class="s2">"potential unset to let the waves choose the grid, or give the "</span>
-                    <span class="sa">f</span><span class="s2">"potential the grid explicitly."</span><span class="p">,</span>
-                    <span class="ne">UserWarning</span><span class="p">,</span>
-                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-                <span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span> <span class="o">=</span> <span class="n">other</span><span class="o">.</span><span class="n">gpts</span>
 
         <span class="k">if</span> <span class="n">other</span><span class="o">.</span><span class="n">sampling</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1075,10 +1052,6 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="k">if</span> <span class="ow">not</span> <span class="n">explicit</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_gpts_adopted</span> <span class="o">=</span> <span class="kc">True</span></div>
 
-
-    <span class="nd">@staticmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_has_auto_gpts</span><span class="p">(</span><span class="n">other</span><span class="p">:</span> <span class="n">Grid</span> <span class="o">|</span> <span class="n">HasGrid2DMixin</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="s2">"grid"</span><span class="p">,</span> <span class="n">other</span><span class="p">),</span> <span class="s2">"gpts_are_auto"</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_has_default_gpts</span><span class="p">(</span><span class="n">other</span><span class="p">:</span> <span class="n">Grid</span> <span class="o">|</span> <span class="n">HasGrid2DMixin</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1182,8 +1155,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <span class="sd">        Automatic rounding is governed by the configuration option</span>
 <span class="sd">        ``grid.round-to-fast-fft``: ``'auto'`` (the default) rounds the grids</span>
-<span class="sd">        abTEM derives on its own, such as ``Potential(sampling='auto')``;</span>
-<span class="sd">        ``True`` additionally rounds gpts derived from a numeric sampling;</span>
+<span class="sd">        abTEM derives on its own, such as the grid of a ``Potential`` of atoms (also</span>
+<span class="sd">        when a numeric sampling is its target);</span>
+<span class="sd">        ``True`` additionally rounds gpts ``Grid`` derives from a numeric sampling;</span>
 <span class="sd">        ``False`` disables it everywhere.</span>
 
 <span class="sd">        Grids that are never Fourier transformed (``fft_grid=False``, e.g. the</span>

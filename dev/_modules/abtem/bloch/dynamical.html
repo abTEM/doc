@@ -1818,6 +1818,30 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="k">return</span> <span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">if</span> <span class="n">double</span> <span class="k">else</span> <span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">real</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">v</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span>
 
 
+<span class="c1"># From this many beams the eigendecomposition on a ROCm GPU is slow enough to warn</span>
+<span class="c1"># about (measured from 1000 beams on an MI250X, see `_eigh`).</span>
+<span class="n">_ROCM_EIGH_WARN_BEAMS</span> <span class="o">=</span> <span class="mi">1000</span>
+<span class="n">_rocm_eigh_warned</span> <span class="o">=</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_if_rocm_eigh_is_slow</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="c1"># Once per process, as for the precision warning: the warning registry is</span>
+    <span class="c1"># invalidated by the filters abTEM and dask change on every call.</span>
+    <span class="k">global</span> <span class="n">_rocm_eigh_warned</span>
+    <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="n">_ROCM_EIGH_WARN_BEAMS</span> <span class="ow">or</span> <span class="n">_rocm_eigh_warned</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">_rocm_eigh_warned</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"Diagonalizing the structure matrix of </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> beams on a ROCm GPU is slower than "</span>
+        <span class="s2">"on the CPU: CuPy's ROCm build solves it with rocSOLVER's QR-iteration "</span>
+        <span class="s2">"eigensolver, which took 9 s for 1000 beams and 193 s for 3000 on an MI250X, "</span>
+        <span class="s2">"35 to 55 times longer than LAPACK on a 12-core CPU. Compute on the CPU "</span>
+        <span class="s2">"device for this size."</span><span class="p">,</span>
+        <span class="ne">UserWarning</span><span class="p">,</span>
+        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_eigh</span><span class="p">(</span><span class="n">a</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">overwrite_a</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The eigenvalues and eigenvectors of a Hermitian matrix, from its lower triangle.</span>
 
@@ -1830,6 +1854,12 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">    A single-precision matrix on the CPU is still copied: `numpy.linalg.eigh` solves</span>
 <span class="sd">    it in double precision, an order of magnitude more accurately than LAPACK's</span>
 <span class="sd">    single-precision solver, and the results do not change with this function.</span>
+
+<span class="sd">    On a ROCm GPU the solve goes through `cupy.linalg.eigh`, which copies the matrix and</span>
+<span class="sd">    reaches rocSOLVER's QR-iteration eigensolver through `cupyx.cusolver.syevj`:</span>
+<span class="sd">    accurate, but much slower than the host at 1000 to 3000 beams (60.8 s for 2000</span>
+<span class="sd">    beams on an MI250X, against 0.5 s for the host's eigenvalues alone), which</span>
+<span class="sd">    is why a warning is issued from 1000 beams.</span>
 <span class="sd">    """</span>
     <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">xp</span> <span class="ow">is</span> <span class="n">np</span> <span class="ow">and</span> <span class="n">_COMPLEX_EIGH_NEEDS_EVR</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">iscomplexobj</span><span class="p">(</span><span class="n">a</span><span class="p">):</span>
@@ -1839,7 +1869,17 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="k">return</span> <span class="n">scipy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigh</span><span class="p">(</span>
             <span class="n">a</span><span class="p">,</span> <span class="n">lower</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">overwrite_a</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check_finite</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">driver</span><span class="o">=</span><span class="s2">"evd"</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="n">overwrite_a</span> <span class="ow">and</span> <span class="n">cp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">xp</span> <span class="ow">is</span> <span class="n">cp</span> <span class="ow">and</span> <span class="n">a</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">f_contiguous</span><span class="p">:</span>
+    <span class="c1"># ROCm: the HIP binding of cupy has no syevd, so cupy.linalg.eigh itself goes</span>
+    <span class="c1"># through cupyx.cusolver.syevj, which copies the matrix.</span>
+    <span class="k">if</span> <span class="n">cp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">xp</span> <span class="ow">is</span> <span class="n">cp</span> <span class="ow">and</span> <span class="n">cp</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">is_hip</span><span class="p">:</span>
+        <span class="n">_warn_if_rocm_eigh_is_slow</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">))</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">overwrite_a</span>
+        <span class="ow">and</span> <span class="n">cp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="n">xp</span> <span class="ow">is</span> <span class="n">cp</span>
+        <span class="ow">and</span> <span class="n">a</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">f_contiguous</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">cp</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">is_hip</span>
+    <span class="p">):</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="c1"># the function behind cupy.linalg.eigh, which takes overwrite_a</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">cupy.linalg._eigenvalue</span><span class="w"> </span><span class="kn">import</span> <span class="n">_syevd</span>  <span class="c1"># type: ignore</span>

@@ -1157,6 +1157,25 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="n">xp</span> <span class="o">=</span> <span class="n">get_array_module</span><span class="p">(</span><span class="n">A</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">xp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">np</span> <span class="ow">and</span> <span class="p">(</span><span class="n">cp</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">xp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">cp</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"the band solver needs NumPy or CuPy arrays"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">xp</span> <span class="ow">is</span> <span class="n">np</span> <span class="ow">and</span> <span class="n">A</span><span class="o">.</span><span class="n">dtype</span> <span class="ow">in</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">complex64</span><span class="p">):</span>
+        <span class="c1"># On the host a single-precision matrix is solved in double precision, as</span>
+        <span class="c1"># NumPy's eigh solves it, and the result is rounded back. Reduced in single</span>
+        <span class="c1"># precision, the error of the band form was 1.2 to 3.4 times that of</span>
+        <span class="c1"># rounding A itself, and set by how the BLAS split the products between</span>
+        <span class="c1"># threads (960 beams at 1000 Å: 1.0e-5 to 2.9e-5 of the largest amplitude,</span>
+        <span class="c1"># against 8.5e-6). In double precision the reduction takes the Hermitian</span>
+        <span class="c1"># BLAS kernels and the recurrence the compiled kernel, which leaves the</span>
+        <span class="c1"># cost about the same.</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">propagate_incident_beam</span><span class="p">(</span>
+            <span class="n">A</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">promote_types</span><span class="p">(</span><span class="n">A</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">),</span>
+            <span class="n">scales</span><span class="p">,</span>
+            <span class="n">direct</span><span class="o">=</span><span class="n">direct</span><span class="p">,</span>
+            <span class="n">bandwidth</span><span class="o">=</span><span class="n">bandwidth</span><span class="p">,</span>
+            <span class="n">bounds</span><span class="o">=</span><span class="n">bounds</span><span class="p">,</span>
+            <span class="n">overwrite_a</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">fused</span><span class="o">=</span><span class="n">fused</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">y</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">promote_types</span><span class="p">(</span><span class="n">A</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">complex64</span><span class="p">))</span>
     <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">A</span><span class="p">)</span>
     <span class="n">A</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asfortranarray</span><span class="p">(</span><span class="n">A</span><span class="p">)</span> <span class="k">if</span> <span class="n">overwrite_a</span> <span class="k">else</span> <span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">A</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">bounds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>

@@ -690,11 +690,11 @@ a collection of slices along the z-direction.</p></td>
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#abtem.slicing.commensurate_gpts" title="abtem.slicing.commensurate_gpts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">commensurate_gpts</span></code></a></p></td>
 <td><p>Find grid points such that the sampling grid is commensurate with the atom
-positions in x and y, closest to a target sampling.</p></td>
+positions in x and y, no coarser than a target sampling.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#abtem.slicing.commensurate_slice_thickness" title="abtem.slicing.commensurate_slice_thickness"><code class="xref py py-obj docutils literal notranslate"><span class="pre">commensurate_slice_thickness</span></code></a></p></td>
-<td><p>Find slice thicknesses commensurate with the crystal planes, closest to a target
-thickness.</p></td>
+<td><p>Find slice thicknesses commensurate with the crystal planes, no thicker than a
+target thickness.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#abtem.slicing.crystal_slice_thicknesses" title="abtem.slicing.crystal_slice_thicknesses"><code class="xref py py-obj docutils literal notranslate"><span class="pre">crystal_slice_thicknesses</span></code></a></p></td>
 <td><p>Calculates slice thicknesses to match the spacing between the crystal planes of a
@@ -885,43 +885,47 @@ not equal to the height of the atoms.</p></li>
 <dt class="sig sig-object py" id="abtem.slicing.commensurate_gpts">
 <span class="sig-prename descclassname"><span class="pre">abtem.slicing.</span></span><span class="sig-name descname"><span class="pre">commensurate_gpts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">...</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../../../_modules/abtem/slicing.html#commensurate_gpts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#abtem.slicing.commensurate_gpts" title="Link to this definition">#</a></dt>
 <dd><p>Find grid points such that the sampling grid is commensurate with the atom
-positions in x and y, closest to a target sampling.</p>
+positions in x and y, no coarser than a target sampling.</p>
 <p>For each axis the function identifies the unique atom planes and computes the
 GCD of the spacings between them.  This gives the primitive lattice spacing
-and therefore the required grid period p (= number of grid points per unit
-cell of the primitive lattice).  The result is invariant under rigid
-translations of the structure: a crystal that has been centered or otherwise
-shifted within the cell always yields the same p as the unshifted version.</p>
+and therefore the required grid period p (= number of primitive periods along
+the extent).  The result is invariant under rigid translations of the
+structure: a crystal that has been centered or otherwise shifted within the
+cell always yields the same p as the unshifted version.</p>
+<p>The grid is the smallest multiple of p whose sampling is no coarser than
+<cite>target_sampling</cite>, just as a plain grid has the fewest points that meet it.
+When the grid has more than 15 % more points than the plain grid (the fewest that
+meet the target, before any fast-FFT rounding) – which happens only when the
+primitive spacing is about as fine as the target – the plain grid is used for
+that axis instead. When only rounding the multiple of the period to a fast size
+overshoots that bound, the commensurate grid at its slow size is used.</p>
 <p>When <cite>round_to_fast_fft</cite> is enabled the number of grid points additionally
 factorizes completely into the primes 2, 3, 5 and 7 whenever that is
 compatible with commensurability, so FFTs run on fast radix kernels instead
-of the slow, memory-hungry Bluestein fallback.  The multiple of p nearest
-the target sampling is kept when it is already such a length, and otherwise
-the next one up – so enabling this never coarsens the grid.  If p itself
-contains a prime factor larger than 7 no multiple of it can be fast, and
-commensurability takes precedence.</p>
+of the slow, memory-hungry Bluestein fallback.  The multiplier of p is then
+rounded up to the next fast length, so this never coarsens the grid.  If p
+itself contains a prime factor larger than 7 no multiple of it can be fast,
+and commensurability takes precedence.</p>
 <p>Structures whose internal parameters are irrational (rutile, brookite) have
 no commensurate grid at all.  For those, <cite>round_to_fast_fft</cite> additionally
-selects among fast sizes within a few percent of the target the one whose
-grid the atom planes come closest to sitting on, subject to keeping the
+selects among fast sizes within a few percent above the plain grid the one
+whose grid the atom planes come closest to sitting on, subject to keeping the
 grid a multiple of the plane set’s translational period – without which
 symmetry-equivalent atoms in different unit cells would discretise
-differently.  This is the only case in which the returned grid is not the
-one closest to <cite>target_sampling</cite>.</p>
+differently.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>extent</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Grid extent in x and y [Å].</p></li>
 <li><p><strong>positions</strong> (<a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><em>ndarray</em></a>) – Atom positions with shape (N, 3) or (N, 2).</p></li>
-<li><p><strong>target_sampling</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Target grid sampling [Å].</p></li>
+<li><p><strong>target_sampling</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Largest grid sampling in x and y [Å].</p></li>
 <li><p><strong>tolerance</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Tolerance for identifying distinct atom planes [Å].</p></li>
 <li><p><strong>round_to_fast_fft</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – If True (default), prefer grids that are also fast FFT sizes (all prime
 factors in {2, 3, 5, 7}). The realized sampling is then never coarser
 than commensurability alone would give, and at most a few percent
-finer. Setting
-this to False reproduces the plain commensurate grid exactly, including
-for the incommensurate structures above, which then simply take the
-target size.</p></li>
+finer. Setting this to False gives the plain commensurate grid,
+including for the incommensurate structures above, which then simply
+take the plain grid.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -936,19 +940,32 @@ target size.</p></li>
 <dl class="py function">
 <dt class="sig sig-object py" id="abtem.slicing.commensurate_slice_thickness">
 <span class="sig-prename descclassname"><span class="pre">abtem.slicing.</span></span><span class="sig-name descname"><span class="pre">commensurate_slice_thickness</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">...</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../../../_modules/abtem/slicing.html#commensurate_slice_thickness"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#abtem.slicing.commensurate_slice_thickness" title="Link to this definition">#</a></dt>
-<dd><p>Find slice thicknesses commensurate with the crystal planes, closest to a target
-thickness.</p>
-<p>Unique z-positions (within <cite>tolerance</cite>) define candidate slice boundaries between 0
-and the cell height.  Adjacent plane-level slices are merged so that each resulting
-slice thickness is as close as possible to <cite>target_thickness</cite> while keeping
-boundaries aligned with atomic planes.  A gap between planes that is at least
-1.5 times the target thickness (e.g. cubic fcc, with planes 0.5 a apart) is split
-into equal slices, which leaves the boundaries aligned with the planes too.</p>
+<dd><p>Find slice thicknesses commensurate with the crystal planes, no thicker than a
+target thickness.</p>
+<p>Atoms whose z-positions agree within <cite>tolerance</cite> form a plane. A plane lies
+inside its slice, not on a slice limit (the cell faces are the exception: a plane
+on a face is cut by it). A slice limit on an atom splits the atom between two
+slices, which smears its potential along z when the projection is finite and, under
+frozen phonons, hands a random part of each plane to either neighbour. Adjacent
+slices are then merged as long as the merged slice stays within
+<cite>target_thickness</cite>, and no slice is thicker than the target. Planes on a lattice
+along z (as in a crystal) get equal slices, which also makes the free-space
+propagator, cached on the thickness, be computed about three times and not once
+per slice: the lattice step, divided into the fewest equal parts that fit the
+target when it is wider, is the base step, a slice is as many whole base steps as
+fit the target, and the limits lie half a base step off the lattice. Only the
+two slices at the cell faces differ. Other planes get the part of the cell closest
+to them, with limits midway between planes; where they are further apart than the
+target, each plane gets a slice centered on it and the empty gaps are split into
+the fewest equal slices that fit.</p>
+<p>Translation-equivalent atoms sit identically in their slices, which is what
+makes the slicing commensurate, except at the cell faces, which cut a plane that
+sits on them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>atoms</strong> (<em>Atoms</em>) – The atoms to be sliced. Must have an orthogonal cell.</p></li>
-<li><p><strong>target_thickness</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Target slice thickness [Å].</p></li>
+<li><p><strong>target_thickness</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Largest slice thickness [Å].</p></li>
 <li><p><strong>tolerance</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Tolerance for identifying distinct crystal planes [Å].</p></li>
 </ul>
 </dd>

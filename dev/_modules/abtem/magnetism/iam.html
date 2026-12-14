@@ -870,9 +870,40 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 
+<span class="nd">@jit</span><span class="p">(</span><span class="n">nopython</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">nogil</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_table_position</span><span class="p">(</span><span class="n">integral_limits</span><span class="p">,</span> <span class="n">limit</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The node below `limit` on the uniform grid `integral_limits` of a cumulative</span>
+<span class="sd">    integral table, and the fraction of the way to the next node, clamped to the</span>
+<span class="sd">    table."""</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">integral_limits</span><span class="p">)</span>
+    <span class="n">step</span> <span class="o">=</span> <span class="p">(</span><span class="n">integral_limits</span><span class="p">[</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">integral_limits</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="p">(</span><span class="n">limit</span> <span class="o">-</span> <span class="n">integral_limits</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="n">step</span>
+    <span class="k">if</span> <span class="n">x</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">0.0</span>
+    <span class="k">if</span> <span class="n">x</span> <span class="o">&gt;=</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">2</span><span class="p">,</span> <span class="mf">1.0</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">x</span><span class="p">)),</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">k</span><span class="p">,</span> <span class="n">x</span> <span class="o">-</span> <span class="n">k</span>
+
+
+<span class="nd">@jit</span><span class="p">(</span><span class="n">nopython</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">nogil</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_table_difference</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">wi</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">wj</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The cumulative integral `table` (nodes along its first axis) from the</span>
+<span class="sd">    position (i, wi) to the position (j, wj), linearly interpolated between nodes.</span>
+
+<span class="sd">    The integral is interpolated, not snapped to the nearest node, so that it is</span>
+<span class="sd">    continuous in the limits: a limit halfway between two nodes would otherwise</span>
+<span class="sd">    move a whole node interval of the integral between neighbouring slices on one</span>
+<span class="sd">    ulp, and the slices of a cell add up to the integral through it.</span>
+<span class="sd">    """</span>
+    <span class="n">upper</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">wj</span><span class="p">)</span> <span class="o">+</span> <span class="n">table</span><span class="p">[</span><span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">wj</span>
+    <span class="n">lower</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">wi</span><span class="p">)</span> <span class="o">+</span> <span class="n">table</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">wi</span>
+    <span class="k">return</span> <span class="n">upper</span> <span class="o">-</span> <span class="n">lower</span>
+
+
 <div class="viewcode-block" id="interpolate_quasi_dipole_field_projections">
 <a class="viewcode-back" href="../../../reference/api/apidocs/abtem/abtem.magnetism.iam.html#abtem.magnetism.iam.interpolate_quasi_dipole_field_projections">[docs]</a>
-<span class="nd">@jit</span><span class="p">(</span><span class="n">nopython</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">fastmath</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">nogil</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nd">@jit</span><span class="p">(</span><span class="n">nopython</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">nogil</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">interpolate_quasi_dipole_field_projections</span><span class="p">(</span>
     <span class="n">magnetic_field</span><span class="p">,</span>
     <span class="n">sampling</span><span class="p">,</span>
@@ -889,18 +920,16 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="c1"># pairings fail to type numba's internal np.zeros -&gt; np.empty lowering</span>
     <span class="c1"># inside @njit, so it can't be allocated in here.</span>
     <span class="k">for</span> <span class="n">position</span><span class="p">,</span> <span class="n">magnetic_moment</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">positions</span><span class="p">,</span> <span class="n">magnetic_moments</span><span class="p">):</span>
-        <span class="n">shifted_limits</span> <span class="o">=</span> <span class="n">slice_limits</span> <span class="o">-</span> <span class="n">position</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
-        <span class="n">i</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">integral_limits</span> <span class="o">-</span> <span class="n">shifted_limits</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
-        <span class="n">j</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">integral_limits</span> <span class="o">-</span> <span class="n">shifted_limits</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
-        <span class="n">j</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">tables</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">j</span><span class="p">)</span>
+        <span class="n">i</span><span class="p">,</span> <span class="n">wi</span> <span class="o">=</span> <span class="n">_table_position</span><span class="p">(</span><span class="n">integral_limits</span><span class="p">,</span> <span class="n">slice_limits</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">position</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+        <span class="n">j</span><span class="p">,</span> <span class="n">wj</span> <span class="o">=</span> <span class="n">_table_position</span><span class="p">(</span><span class="n">integral_limits</span><span class="p">,</span> <span class="n">slice_limits</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">position</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
 
-        <span class="n">b1xxi</span> <span class="o">=</span> <span class="n">tables</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">tables</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span><span class="p">]</span>
+        <span class="n">b1xxi</span> <span class="o">=</span> <span class="n">_table_difference</span><span class="p">(</span><span class="n">tables</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">i</span><span class="p">,</span> <span class="n">wi</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">wj</span><span class="p">)</span>
         <span class="n">b1yyi</span> <span class="o">=</span> <span class="n">b1xxi</span><span class="o">.</span><span class="n">T</span>
-        <span class="n">b1xyi</span> <span class="o">=</span> <span class="n">tables</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">tables</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="n">i</span><span class="p">]</span>
-        <span class="n">b1xzi</span> <span class="o">=</span> <span class="n">tables</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">tables</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="n">i</span><span class="p">]</span>
+        <span class="n">b1xyi</span> <span class="o">=</span> <span class="n">_table_difference</span><span class="p">(</span><span class="n">tables</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">i</span><span class="p">,</span> <span class="n">wi</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">wj</span><span class="p">)</span>
+        <span class="n">b1xzi</span> <span class="o">=</span> <span class="n">_table_difference</span><span class="p">(</span><span class="n">tables</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">i</span><span class="p">,</span> <span class="n">wi</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">wj</span><span class="p">)</span>
         <span class="n">b1yzi</span> <span class="o">=</span> <span class="n">b1xzi</span><span class="o">.</span><span class="n">T</span>
-        <span class="n">b1zzi</span> <span class="o">=</span> <span class="n">tables</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">tables</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="n">i</span><span class="p">]</span>
-        <span class="n">b2i</span> <span class="o">=</span> <span class="n">tables</span><span class="p">[</span><span class="mi">4</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">tables</span><span class="p">[</span><span class="mi">4</span><span class="p">,</span> <span class="n">i</span><span class="p">]</span>
+        <span class="n">b1zzi</span> <span class="o">=</span> <span class="n">_table_difference</span><span class="p">(</span><span class="n">tables</span><span class="p">[</span><span class="mi">3</span><span class="p">],</span> <span class="n">i</span><span class="p">,</span> <span class="n">wi</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">wj</span><span class="p">)</span>
+        <span class="n">b2i</span> <span class="o">=</span> <span class="n">_table_difference</span><span class="p">(</span><span class="n">tables</span><span class="p">[</span><span class="mi">4</span><span class="p">],</span> <span class="n">i</span><span class="p">,</span> <span class="n">wi</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">wj</span><span class="p">)</span>
 
         <span class="n">B</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
             <span class="p">(</span><span class="n">b1xxi</span> <span class="o">+</span> <span class="n">b2i</span><span class="p">)</span> <span class="o">*</span> <span class="n">magnetic_moment</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -928,7 +957,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <div class="viewcode-block" id="interpolate_quasi_dipole_vector_field_projections">
 <a class="viewcode-back" href="../../../reference/api/apidocs/abtem/abtem.magnetism.iam.html#abtem.magnetism.iam.interpolate_quasi_dipole_vector_field_projections">[docs]</a>
-<span class="nd">@jit</span><span class="p">(</span><span class="n">nopython</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">fastmath</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">nogil</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nd">@jit</span><span class="p">(</span><span class="n">nopython</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">nogil</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">interpolate_quasi_dipole_vector_field_projections</span><span class="p">(</span>
     <span class="n">magnetic_field</span><span class="p">,</span>
     <span class="n">sampling</span><span class="p">,</span>
@@ -945,14 +974,12 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="c1"># pairings fail to type numba's internal np.zeros -&gt; np.empty lowering</span>
     <span class="c1"># inside @njit, so it can't be allocated in here.</span>
     <span class="k">for</span> <span class="n">position</span><span class="p">,</span> <span class="n">magnetic_moment</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">positions</span><span class="p">,</span> <span class="n">magnetic_moments</span><span class="p">):</span>
-        <span class="n">shifted_limits</span> <span class="o">=</span> <span class="n">slice_limits</span> <span class="o">-</span> <span class="n">position</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
-        <span class="n">i</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">integral_limits</span> <span class="o">-</span> <span class="n">shifted_limits</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
-        <span class="n">j</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">integral_limits</span> <span class="o">-</span> <span class="n">shifted_limits</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
-        <span class="n">j</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">tables</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">j</span><span class="p">)</span>
+        <span class="n">i</span><span class="p">,</span> <span class="n">wi</span> <span class="o">=</span> <span class="n">_table_position</span><span class="p">(</span><span class="n">integral_limits</span><span class="p">,</span> <span class="n">slice_limits</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">position</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+        <span class="n">j</span><span class="p">,</span> <span class="n">wj</span> <span class="o">=</span> <span class="n">_table_position</span><span class="p">(</span><span class="n">integral_limits</span><span class="p">,</span> <span class="n">slice_limits</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">position</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
 
-        <span class="n">Ix</span> <span class="o">=</span> <span class="n">tables</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">tables</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span><span class="p">]</span>
+        <span class="n">Ix</span> <span class="o">=</span> <span class="n">_table_difference</span><span class="p">(</span><span class="n">tables</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">i</span><span class="p">,</span> <span class="n">wi</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">wj</span><span class="p">)</span>
         <span class="n">Iy</span> <span class="o">=</span> <span class="n">Ix</span><span class="o">.</span><span class="n">T</span>
-        <span class="n">Iz</span> <span class="o">=</span> <span class="n">tables</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">-</span> <span class="n">tables</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="n">i</span><span class="p">]</span>
+        <span class="n">Iz</span> <span class="o">=</span> <span class="n">_table_difference</span><span class="p">(</span><span class="n">tables</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">i</span><span class="p">,</span> <span class="n">wi</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">wj</span><span class="p">)</span>
 
         <span class="n">A</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">magnetic_moment</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">Iz</span> <span class="o">-</span> <span class="n">magnetic_moment</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">Iy</span>
         <span class="n">A</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">magnetic_moment</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">Ix</span> <span class="o">-</span> <span class="n">magnetic_moment</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">Iz</span>
@@ -971,10 +998,7 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="c1"># per (element, precision) on first use -- incidental state, never identity, same</span>
     <span class="c1"># reasoning as _DeviceArrayCache.__eq__ (integrals.py) and Potential's</span>
     <span class="c1"># _sliced_atoms exclusion. Without this, a used integrator stops</span>
-    <span class="c1"># comparing equal to an identical fresh one once anything is cached, and</span>
-    <span class="c1"># two integrators that cached the *same* element compare unequal anyway:</span>
-    <span class="c1"># dict.__eq__ on values that are numpy arrays raises ValueError, which</span>
-    <span class="c1"># safe_equality's exception guard reports as "unequal".</span>
+    <span class="c1"># comparing equal to an identical fresh one once anything is cached.</span>
     <span class="n">_eq_exclude</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"_tables"</span><span class="p">,)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -1378,6 +1402,14 @@ document.addEventListener("DOMContentLoaded", () => {
 <div class="viewcode-block" id="MagneticField">
 <a class="viewcode-back" href="../../../reference/api/apidocs/abtem/abtem.magnetism.iam.html#abtem.magnetism.iam.MagneticField">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MagneticField</span><span class="p">(</span><span class="n">_FieldBuilderFromAtoms</span><span class="p">,</span> <span class="n">BaseMagneticField</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The magnetic field of a set of atoms in the independent atom model.</span>
+
+<span class="sd">    `gpts`, `sampling`, `slice_thickness`, `num_slices` and `commensurate` choose</span>
+<span class="sd">    the grid and the slices as for `abtem.Potential`, so a `Potential` given the</span>
+<span class="sd">    same atoms and the same arguments has the same grid and slices.</span>
+<span class="sd">    """</span>
+
     <span class="n">_exclude_from_copy</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"parametrization"</span><span class="p">,)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -1385,7 +1417,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">atoms</span><span class="p">:</span> <span class="n">Atoms</span> <span class="o">|</span> <span class="n">BaseFrozenPhonons</span><span class="p">,</span>
         <span class="n">gpts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">sampling</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">slice_thickness</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">slice_thickness</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">parametrization</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"lyon"</span><span class="p">,</span>
         <span class="n">exit_planes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">plane</span><span class="p">:</span> <span class="nb">str</span>
@@ -1395,6 +1427,8 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">periodic</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">integrator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">device</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">num_slices</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">commensurate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">if</span> <span class="n">integrator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">integrator</span> <span class="o">=</span> <span class="n">QuasiDipoleMagneticFieldProjections</span><span class="p">(</span>
@@ -1414,6 +1448,8 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="n">box</span><span class="o">=</span><span class="n">box</span><span class="p">,</span>
             <span class="n">periodic</span><span class="o">=</span><span class="n">periodic</span><span class="p">,</span>
             <span class="n">integrator</span><span class="o">=</span><span class="n">integrator</span><span class="p">,</span>
+            <span class="n">num_slices</span><span class="o">=</span><span class="n">num_slices</span><span class="p">,</span>
+            <span class="n">commensurate</span><span class="o">=</span><span class="n">commensurate</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 
@@ -1421,6 +1457,14 @@ document.addEventListener("DOMContentLoaded", () => {
 <div class="viewcode-block" id="VectorPotential">
 <a class="viewcode-back" href="../../../reference/api/apidocs/abtem/abtem.magnetism.iam.html#abtem.magnetism.iam.VectorPotential">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">VectorPotential</span><span class="p">(</span><span class="n">_FieldBuilderFromAtoms</span><span class="p">,</span> <span class="n">BaseVectorPotential</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The magnetic vector potential of a set of atoms in the independent atom model.</span>
+
+<span class="sd">    `gpts`, `sampling`, `slice_thickness`, `num_slices` and `commensurate` choose</span>
+<span class="sd">    the grid and the slices as for `abtem.Potential`, so a `Potential` given the</span>
+<span class="sd">    same atoms and the same arguments has the same grid and slices.</span>
+<span class="sd">    """</span>
+
     <span class="n">_exclude_from_copy</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"parametrization"</span><span class="p">,)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -1428,7 +1472,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">atoms</span><span class="p">:</span> <span class="n">Atoms</span> <span class="o">|</span> <span class="n">BaseFrozenPhonons</span><span class="p">,</span>
         <span class="n">gpts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">sampling</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">slice_thickness</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">slice_thickness</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">parametrization</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"lyon"</span><span class="p">,</span>
         <span class="n">exit_planes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">plane</span><span class="p">:</span> <span class="nb">str</span>
@@ -1438,6 +1482,8 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">periodic</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">integrator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">device</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">num_slices</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">commensurate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">if</span> <span class="n">integrator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">integrator</span> <span class="o">=</span> <span class="n">QuasiDipoleVectorPotentialProjections</span><span class="p">(</span>
@@ -1457,6 +1503,8 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="n">box</span><span class="o">=</span><span class="n">box</span><span class="p">,</span>
             <span class="n">periodic</span><span class="o">=</span><span class="n">periodic</span><span class="p">,</span>
             <span class="n">integrator</span><span class="o">=</span><span class="n">integrator</span><span class="p">,</span>
+            <span class="n">num_slices</span><span class="o">=</span><span class="n">num_slices</span><span class="p">,</span>
+            <span class="n">commensurate</span><span class="o">=</span><span class="n">commensurate</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 </pre></div>

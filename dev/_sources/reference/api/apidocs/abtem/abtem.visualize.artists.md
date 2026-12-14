@@ -133,6 +133,15 @@
 :parser: rst
 ```
 
+````{py:method} drawn_values() -> numpy.ndarray | None
+:canonical: abtem.visualize.artists.Artist.drawn_values
+
+```{autodoc2-docstring} abtem.visualize.artists.Artist.drawn_values
+:parser: rst
+```
+
+````
+
 ````{py:method} get_power()
 :canonical: abtem.visualize.artists.Artist.get_power
 :abstractmethod:
@@ -790,6 +799,11 @@ Bases: {py:obj}`abtem.visualize.artists.Artist1D`
 ```{autodoc2-docstring} abtem.visualize.artists.LinesArtist.__init__
 :parser: rst
 ```
+
+````{py:method} drawn_values()
+:canonical: abtem.visualize.artists.LinesArtist.drawn_values
+
+````
 
 ````{py:method} get_logscale()
 :canonical: abtem.visualize.artists.LinesArtist.get_logscale

@@ -646,6 +646,7 @@ document.addEventListener("DOMContentLoaded", () => {
 </ul>
 </li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential"><code class="docutils literal notranslate"><span class="pre">CrystalPotential</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.build"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.build()</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.correct_surfaces"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.correct_surfaces</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.ensemble_axes_metadata"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.ensemble_axes_metadata</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.ensemble_mean"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.ensemble_mean</span></code></a></li>
@@ -655,6 +656,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.get_sliced_atoms"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.get_sliced_atoms()</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.gpts"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.gpts</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.match_grid"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.match_grid()</span></code></a></li>
+<li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.mixing"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.mixing</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.num_configurations"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.num_configurations</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.num_slices"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.num_slices</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.potential_unit"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.potential_unit</span></code></a></li>
@@ -1070,10 +1072,74 @@ unit that is not a <cite>Potential</cite> (a precomputed <cite>PotentialArray</c
 <cite>GPAWPotential</cite>) cannot be recalculated, and its surface slices are left as
 they are.</p>
 </p></li>
+<li><p><strong>mixing</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – <p>How the configurations of a unit with frozen phonons are combined in
+every slice. <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code> (default) draws one configuration per lateral
+tile, which needs a pool large enough that the tiles rarely
+repeat a configuration; a small, heavily reused pool gives spurious
+coherent features near the HOLZ rings.</p>
+<p><code class="docutils literal notranslate"><span class="pre">&quot;phase_scramble&quot;</span></code> combines all configurations of the unit in every
+slice, as the sum of their transmission functions with independent
+random phases, divided by their number (the phase scrambling algorithm of
+B.G. Mendis, Microsc. Microanal. 29 (2023) 1111). A single pass then
+samples all frozen-phonon pathways at once, so a small pool gives a
+smooth thermal diffuse background. The pool is the unit’s own, and a
+unit without frozen phonons is not mixed. One set of phases mixes the
+whole slice, so tiles of a mixed unit would be identical and put all
+the scattering on the unit’s reciprocal lattice: the unit must span the
+lateral cell, and <code class="docutils literal notranslate"><span class="pre">repetitions[:2]</span></code> other than <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">1)</span></code> raise a
+ValueError for a unit of more than one configuration. The
+configurations should not be displaced along the beam
+(<code class="docutils literal notranslate"><span class="pre">directions=&quot;xy&quot;</span></code>), since an atom that crosses a slice
+boundary in some configurations but not others adds pathways that do
+not conserve the atoms, which strongly suppresses the Bragg-disk
+contrast. A warning is given for frozen phonons with a z direction and
+for an ensemble of atoms whose snapshots differ in z (a lazy trajectory,
+which cannot be inspected without computing it, always warns).</p>
+<p>The mixed slices are transmission functions, so they depend on the
+energy and are only generated by <code class="docutils literal notranslate"><span class="pre">generate_slices(energy=...)</span></code>, which
+the Fourier multislice calls. Building, iterating and chunking the
+crystal raise <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>, as do the scattering matrix, the
+core-loss multislice and <cite>RealSpaceMultislice</cite>. A mixed transmission
+function is not unitary, so the multislice rescales every wave function
+to its incident intensity after every slice. This also keeps the
+intensity a static potential loses (beyond the antialiasing aperture,
+or to an absorptive potential), so absolute intensities, such as those of
+a thickness series, differ from those of <code class="docutils literal notranslate"><span class="pre">mixing=&quot;random&quot;</span></code>. The
+complex transmission functions of the configurations are made on the
+unit cell as the slices are first needed and are kept for the run, so
+mixing holds up to twice the memory of the pool on top of it.</p>
+</p></li>
 </ul>
 </dd>
 </dl>
 <p class="rubric">Initialization</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="abtem.potentials.iam.CrystalPotential.build">
+<span class="sig-name descname"><span class="pre">build</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">...</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#abtem.potentials.iam.FieldArray" title="abtem.potentials.iam.FieldArray"><span class="pre">FieldArray</span></a></span></span><a class="reference internal" href="../../../../_modules/abtem/potentials/iam.html#CrystalPotential.build"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#abtem.potentials.iam.CrystalPotential.build" title="Link to this definition">#</a></dt>
+<dd><p>Build the potential.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>first_slice</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Index of the first slice of the generated potential.</p></li>
+<li><p><strong>last_slice</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Index of the last slice of the generated potential</p></li>
+<li><p><strong>max_batch</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Maximum number of slices to calculate in task. Default is 1.</p></li>
+<li><p><strong>lazy</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – If True, create the wave functions lazily, otherwise, calculate instantly.
+If None, this defaults to the value set in the configuration file.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>potential_array</strong> – The built potential as an array.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#abtem.potentials.iam.PotentialArray" title="abtem.potentials.iam.PotentialArray"><em>PotentialArray</em></a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><strong>NotImplementedError</strong></a> – For <code class="docutils literal notranslate"><span class="pre">mixing=&quot;phase_scramble&quot;</span></code>, whose slices are transmission
+functions.</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="abtem.potentials.iam.CrystalPotential.correct_surfaces">
 <em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">correct_surfaces</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></em><a class="headerlink" href="#abtem.potentials.iam.CrystalPotential.correct_surfaces" title="Link to this definition">#</a></dt>
@@ -1110,7 +1176,9 @@ when smaller, is held on top of the chunk budget for the whole call. With
 it has <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">+</span> <span class="pre">min(repetitions[2],</span> <span class="pre">2</span> <span class="pre">*</span> <span class="pre">ceil(cutoff</span> <span class="pre">/</span> <span class="pre">unit</span> <span class="pre">height))</span></code> times the
 slices of the unit.</p>
 <p>The dtype of the output follows the unit potential’s array dtype,
-which is set by the abtem <code class="docutils literal notranslate"><span class="pre">precision</span></code> config key (float32 / float64).</p>
+which is set by the abtem <code class="docutils literal notranslate"><span class="pre">precision</span></code> config key (float32 / float64).
+<code class="docutils literal notranslate"><span class="pre">mixing=&quot;phase_scramble&quot;</span></code> raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>: the chunks
+are potentials, and the mixed slices are transmission functions.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1123,10 +1191,16 @@ which is set by the abtem <code class="docutils literal notranslate"><span class
 <li><p><strong>first_slice</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Index of the first slice of the generated potential.</p></li>
 <li><p><strong>last_slice</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Index of the last slice of the generated potential.</p></li>
 <li><p><strong>return_depth</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – If True, return the depth of each generated slice.</p></li>
+<li><p><strong>energy</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>optional</em>) – Electron energy [eV]. Required for <code class="docutils literal notranslate"><span class="pre">mixing=&quot;phase_scramble&quot;</span></code>, whose
+slices are transmission functions; not used otherwise.</p></li>
 </ul>
 </dd>
-<dt class="field-even">Yields<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>slices</strong> (<em>generator of numpy.ndarray</em>) – Generator for the array of slices.</p>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>slices</strong> – Generator for the array of slices, which are <cite>TransmissionFunction</cite>
+objects for <code class="docutils literal notranslate"><span class="pre">mixing=&quot;phase_scramble&quot;</span></code>.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>generator of <a class="reference internal" href="#abtem.potentials.iam.PotentialArray" title="abtem.potentials.iam.PotentialArray"><em>PotentialArray</em></a> or <a class="reference internal" href="#abtem.potentials.iam.TransmissionFunction" title="abtem.potentials.iam.TransmissionFunction"><em>TransmissionFunction</em></a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1174,6 +1248,12 @@ and the core-loss drivers take the sites of each member from it.</p></li>
 <dt class="sig sig-object py" id="abtem.potentials.iam.CrystalPotential.match_grid">
 <span class="sig-name descname"><span class="pre">match_grid</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">...</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../../../_modules/abtem/potentials/iam.html#CrystalPotential.match_grid"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#abtem.potentials.iam.CrystalPotential.match_grid" title="Link to this definition">#</a></dt>
 <dd><p>Match the grid to another object with a Grid, keeping the unit in step.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="abtem.potentials.iam.CrystalPotential.mixing">
+<em class="property"><span class="pre">property</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">mixing</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em><a class="headerlink" href="#abtem.potentials.iam.CrystalPotential.mixing" title="Link to this definition">#</a></dt>
+<dd><p>How the configurations of the unit are combined in every slice.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -1366,34 +1446,43 @@ using a user-defined parametrization of the atomic potentials.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>atoms</strong> (<em>ase.Atoms</em><em> or </em><em>abtem.FrozenPhonons</em>) – Atoms or FrozenPhonons defining the atomic configuration(s) used in the
 independent atom model for calculating the electrostatic potential(s).</p></li>
-<li><p><strong>gpts</strong> (<em>one</em><em> or </em><em>two int</em><em>, </em><em>optional</em>) – Number of grid points in <cite>x</cite> and <cite>y</cite> describing each slice of the potential.
-Provide either “sampling” (spacing between consecutive grid points) or “gpts”
-(total number of grid points).</p></li>
-<li><p><strong>sampling</strong> (<em>one</em><em> or </em><em>two float</em><em> or </em><em>'auto'</em><em>, </em><em>optional</em>) – Sampling of the potential in <cite>x</cite> and <cite>y</cite> [Å].
-Provide either “sampling” or “gpts”. If neither is given, the sampling is
-‘auto’ as a default: waves that are matched to the potential adopt it, unless
-they have a <cite>gpts</cite> or <cite>sampling</cite> of their own, which then takes precedence.
-If ‘auto’ is given explicitly, a <cite>gpts</cite> or <cite>sampling</cite> of the waves is not
-used (with a warning), and the grid points are chosen
-to be commensurate with the atom positions (closest to a default of 0.05 Å)
-and, whenever compatible with commensurability, a fast FFT size (all prime
-factors in {2, 3, 5, 7}); the commensurate grid nearest the target is kept
-when it is already such a size. Set the configuration option
-‘grid.round-to-fast-fft’ to False for the plain commensurate grid.
-For an <cite>AtomsEnsemble</cite> with more than one configuration (e.g. an MD
-trajectory), each configuration is an independent, generally
-non-commensurate snapshot, so commensurability is not attempted and the
-target sampling is used directly (rounded up to a fast FFT size).</p></li>
-<li><p><strong>slice_thickness</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em> or </em><em>sequence</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em> or </em><em>'auto'</em><em>, </em><em>optional</em>) – Thickness of the potential slices in the propagation direction in [Å]
-(default is ‘auto’).
-If given as a float, the number of slices is calculated by dividing the slice
-thickness into the <cite>z</cite>-height of supercell. The slice thickness may be given as
-a sequence of values for each slice, in which case an error will be thrown if
-the sum of slice thicknesses is not equal to the height of the atoms.
-If ‘auto’, slice boundaries are aligned with the crystal planes, with slices
-merged to stay close to a default of 1.0 Å. As with <cite>sampling</cite>, this
-commensurability search is skipped for an <cite>AtomsEnsemble</cite> with more than
-one configuration, which uses a uniform 1.0 Å target thickness instead.</p></li>
+<li><p><strong>gpts</strong> (<em>one</em><em> or </em><em>two int</em><em>, </em><em>optional</em>) – Number of grid points in <cite>x</cite> and <cite>y</cite> describing each slice of the potential,
+used exactly as given. Provide either <cite>sampling</cite> or <cite>gpts</cite>.</p></li>
+<li><p><strong>sampling</strong> (<em>one</em><em> or </em><em>two float</em><em>, </em><em>optional</em>) – Largest accepted sampling of the potential in <cite>x</cite> and <cite>y</cite> [Å]. Provide
+either <cite>sampling</cite> or <cite>gpts</cite>. The number of grid points is chosen to be
+commensurate with the atom positions, so that translation-equivalent
+atoms are discretized identically: it is the smallest multiple of the
+number of atom-plane periods along each axis that meets the sampling, and
+a fast FFT size (all prime factors in {2, 3, 5, 7}) whenever that is
+compatible with commensurability (see <cite>abtem.slicing.commensurate_gpts</cite>;
+set the configuration option ‘grid.round-to-fast-fft’ to False for the
+plain commensurate grid). The realized sampling is never coarser than
+requested. Where the commensurate grid would need more than 15 % more grid
+points than the plain grid, or along an axis on which the atoms are not
+periodic (<cite>pbc</cite>), or for an <cite>AtomsEnsemble</cite> of several independent
+configurations (e.g. an MD trajectory), the plain grid is used, rounded up to
+a fast FFT size. With <cite>commensurate=False</cite> the sampling gives the plain grid,
+as for the waves.
+If neither <cite>sampling</cite> nor <cite>gpts</cite> is given, the configured default
+(‘potential.sampling’, 0.05 Å) is used, but only as a default: waves that
+are matched to the potential adopt it, unless they have a <cite>gpts</cite> or
+<cite>sampling</cite> of their own, which then takes precedence.</p></li>
+<li><p><strong>slice_thickness</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em> or </em><em>sequence</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>optional</em>) – Largest accepted thickness of the potential slices in the propagation
+direction [Å]. If not given, the configured default
+(‘potential.slice-thickness’, 1.0 Å) is used. Each atomic plane
+lies inside its own slice, so a slice limit does not cut an atom (except at
+the cell faces), with planes on a lattice along z sliced in equal steps and
+neighbouring planes merged as long as the slice stays within the thickness
+(see <cite>abtem.slicing.commensurate_slice_thickness</cite>). Planes are atoms whose z
+positions agree within 0.2 Å, so with a thickness below that a slice limit
+can fall inside a buckled plane. For
+atoms that are not periodic along the propagation direction, an
+<cite>AtomsEnsemble</cite> of several configurations, or with <cite>commensurate=False</cite>,
+the height of the potential is instead divided into the fewest equal
+slices that are no thicker than the thickness.
+The slice thickness may also be given as a sequence of values for each slice,
+which is used exactly as given; an error is raised if the sum of slice
+thicknesses is not equal to the height of the potential.</p></li>
 <li><p><strong>parametrization</strong> (<em>'lobato'</em><em> or </em><em>'kirkland'</em><em>, </em><em>optional</em>) – The potential parametrization describes the radial dependence of the potential
 for each element. Two of the most accurate parametrizations are available
 (by Lobato et al. and Kirkland; default is ‘lobato’).
@@ -1462,6 +1551,13 @@ made.</p></li>
 slicing.</p></li>
 <li><p><strong>device</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – The device used for calculating the potential, ‘cpu’ or ‘gpu’. The default is
 determined by the user configuration file.</p></li>
+<li><p><strong>num_slices</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of slices of equal thickness that the height of the potential is
+divided into, used exactly as given. Provide either <cite>slice_thickness</cite> or
+<cite>num_slices</cite>.</p></li>
+<li><p><strong>commensurate</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – If True (default), the grid and the slices derived from <cite>sampling</cite> and
+<cite>slice_thickness</cite> (or their defaults) are commensurate with the atoms, as
+described above. If False, they are the plain grid and uniform slices.
+<cite>gpts</cite>, <cite>num_slices</cite> and a sequence of slice thicknesses are not affected.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1718,6 +1814,7 @@ array.</p></li>
 </ul>
 </li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential"><code class="docutils literal notranslate"><span class="pre">CrystalPotential</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.build"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.build()</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.correct_surfaces"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.correct_surfaces</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.ensemble_axes_metadata"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.ensemble_axes_metadata</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.ensemble_mean"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.ensemble_mean</span></code></a></li>
@@ -1727,6 +1824,7 @@ array.</p></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.get_sliced_atoms"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.get_sliced_atoms()</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.gpts"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.gpts</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.match_grid"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.match_grid()</span></code></a></li>
+<li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.mixing"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.mixing</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.num_configurations"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.num_configurations</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.num_slices"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.num_slices</span></code></a></li>
 <li class="toc-h5 nav-item toc-entry"><a class="reference internal nav-link" href="#abtem.potentials.iam.CrystalPotential.potential_unit"><code class="docutils literal notranslate"><span class="pre">CrystalPotential.potential_unit</span></code></a></li>

@@ -586,10 +586,12 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="kn">from</span><span class="w"> </span><span class="nn">ase.cell</span><span class="w"> </span><span class="kn">import</span> <span class="n">Cell</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ase.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">chemical_symbols</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.antialias</span><span class="w"> </span><span class="kn">import</span> <span class="n">AntialiasAperture</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.array</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrayObject</span><span class="p">,</span> <span class="n">validate_lazy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.atoms</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_box_strain_warning_silenced</span><span class="p">,</span>
     <span class="n">_box_strain_warning_suppressed</span><span class="p">,</span>
+    <span class="n">_NoWholeRepetitionError</span><span class="p">,</span>
     <span class="n">_cell_in_plane_frame</span><span class="p">,</span>
     <span class="n">_rotate_atoms_to_plane</span><span class="p">,</span>
     <span class="n">_stacklevel_outside_package</span><span class="p">,</span>
@@ -601,6 +603,7 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="n">is_cell_orthogonal</span><span class="p">,</span>
     <span class="n">orthogonalize_cell</span><span class="p">,</span>
     <span class="n">pad_atoms</span><span class="p">,</span>
+    <span class="n">plane_to_axes</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.axes</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">AxisMetadata</span><span class="p">,</span>
@@ -614,6 +617,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.complex</span><span class="w"> </span><span class="kn">import</span> <span class="n">complex_exponential</span><span class="p">,</span> <span class="n">complex_exponential_scaled</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.energy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Accelerator</span><span class="p">,</span> <span class="n">HasAcceleratorMixin</span><span class="p">,</span> <span class="n">energy2sigma</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ensemble</span><span class="p">,</span> <span class="n">_wrap_with_array</span><span class="p">,</span> <span class="n">unpack_blockwise_args</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.grid</span><span class="w"> </span><span class="kn">import</span> <span class="n">Grid</span><span class="p">,</span> <span class="n">HasGrid2DMixin</span><span class="p">,</span> <span class="n">round_auto_derived_gpts</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CopyMixin</span><span class="p">,</span>
@@ -1205,6 +1209,215 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">best_orthogonal_cell</span><span class="p">(</span><span class="n">cell</span><span class="p">))</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_target_sampling</span><span class="p">(</span><span class="n">sampling</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"sampling"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A target sampling as two positive floats [Å]."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sampling</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sampling</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([])</span>
+    <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">values</span><span class="p">))</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">values</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> must be one or two positive numbers [Å], got </span><span class="si">{</span><span class="n">sampling</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_target_slice_thickness</span><span class="p">(</span>
+    <span class="n">slice_thickness</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"slice_thickness"</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A single target slice thickness [Å], or None for a sequence of them."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">slice_thickness</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">slice_thickness</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="c1"># A configured value is a single number; the argument may be a sequence.</span>
+        <span class="n">accepted</span> <span class="o">=</span> <span class="s2">"a positive number"</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">source</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"the configuration"</span><span class="p">):</span>
+            <span class="n">accepted</span> <span class="o">+=</span> <span class="s2">" or a sequence of them"</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> must be </span><span class="si">{</span><span class="n">accepted</span><span class="si">}</span><span class="s2"> [Å], got </span><span class="si">{</span><span class="n">slice_thickness</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">values</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">1</span>
+        <span class="ow">and</span> <span class="n">values</span><span class="o">.</span><span class="n">ndim</span> <span class="o">&lt;=</span> <span class="mi">1</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">slice_thickness</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">))</span>
+    <span class="p">):</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> must be positive, got </span><span class="si">{</span><span class="n">slice_thickness</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">value</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pbc_in_plane_frame</span><span class="p">(</span><span class="n">pbc</span><span class="p">,</span> <span class="n">plane</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">bool</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The periodicity of the atoms along the x, y and z axes of the potential."""</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">bool</span><span class="p">(</span><span class="n">pbc</span><span class="p">[</span><span class="n">axis</span><span class="p">])</span> <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="n">plane_to_axes</span><span class="p">(</span><span class="n">plane</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_resolve_grid_and_slicing</span><span class="p">(</span>
+    <span class="n">frozen_phonons</span><span class="p">:</span> <span class="n">BaseFrozenPhonons</span><span class="p">,</span>
+    <span class="n">gpts</span><span class="p">,</span>
+    <span class="n">sampling</span><span class="p">,</span>
+    <span class="n">slice_thickness</span><span class="p">,</span>
+    <span class="n">num_slices</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
+    <span class="n">commensurate</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">box</span><span class="p">,</span>
+    <span class="n">plane</span><span class="p">,</span>
+    <span class="n">origin</span><span class="p">,</span>
+    <span class="n">periodic</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The `gpts`, `sampling` and `slice_thickness` a field built from atoms is given,</span>
+<span class="sd">    and whether its gpts are a default that yields to the grid of the waves.</span>
+
+<span class="sd">    A numeric `sampling` or `slice_thickness`, or the configured default when none</span>
+<span class="sd">    is given, is the largest one to accept. With `commensurate` the grid and the</span>
+<span class="sd">    slices are then chosen commensurate with the atoms (see `commensurate_gpts`</span>
+<span class="sd">    and `commensurate_slice_thickness`); without it they are the plain grid and</span>
+<span class="sd">    uniform slices. `gpts`, `num_slices` and a sequence of slice thicknesses are</span>
+<span class="sd">    used exactly as given.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">num_slices</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">slice_thickness</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Give either slice_thickness or num_slices, not both."</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_slices</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">num_slices</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span>
+            <span class="ow">or</span> <span class="n">num_slices</span> <span class="o">&lt;</span> <span class="mi">1</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"num_slices must be a positive integer, got </span><span class="si">{</span><span class="n">num_slices</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+    <span class="n">gpts_is_default</span> <span class="o">=</span> <span class="n">gpts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">sampling</span> <span class="ow">is</span> <span class="kc">None</span>
+
+    <span class="k">if</span> <span class="n">box</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">box</span> <span class="o">=</span> <span class="n">_validate_box</span><span class="p">(</span><span class="n">box</span><span class="p">)</span>
+    <span class="n">origin</span> <span class="o">=</span> <span class="n">_validate_origin</span><span class="p">(</span><span class="n">origin</span><span class="p">)</span>
+
+    <span class="n">cell</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="o">.</span><span class="n">cell</span><span class="p">)</span>
+    <span class="n">needs_transform</span> <span class="o">=</span> <span class="n">_require_cell_transform</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">box</span><span class="o">=</span><span class="n">box</span><span class="p">,</span> <span class="n">plane</span><span class="o">=</span><span class="n">plane</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="n">origin</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">needs_transform</span><span class="p">:</span>
+        <span class="c1"># Raises for a cell that cannot be rotated to the plane, as the builder</span>
+        <span class="c1"># would, before the atoms are placed in a given box.</span>
+        <span class="n">default_box</span> <span class="o">=</span> <span class="n">_default_box</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">plane</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">default_box</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">length</span><span class="p">)</span> <span class="k">for</span> <span class="n">length</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">cell</span><span class="p">))</span>
+    <span class="n">placed_box</span> <span class="o">=</span> <span class="n">box</span> <span class="k">if</span> <span class="n">box</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">default_box</span>
+
+    <span class="c1"># A multi-configuration `AtomsEnsemble` (e.g. an MD trajectory) has no shared</span>
+    <span class="c1"># reference lattice: each configuration is an independent, generally</span>
+    <span class="c1"># non-commensurate snapshot, and `atoms` here is only the first frame, so</span>
+    <span class="c1"># commensurability is not searched for. A single configuration is the</span>
+    <span class="c1"># structure itself, just as it would be if passed as plain `Atoms`.</span>
+    <span class="c1"># The members of a lazily read trajectory are not known here either.</span>
+    <span class="n">has_multiple_configs</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="p">,</span> <span class="n">AtomsEnsemble</span><span class="p">)</span> <span class="ow">and</span> <span class="n">frozen_phonons</span><span class="o">.</span><span class="n">num_configs</span> <span class="o">&gt;</span> <span class="mi">1</span>
+    <span class="p">)</span>
+    <span class="n">atoms</span> <span class="o">=</span> <span class="n">frozen_phonons</span><span class="o">.</span><span class="n">atoms</span>
+    <span class="n">search</span> <span class="o">=</span> <span class="n">commensurate</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_multiple_configs</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">Atoms</span><span class="p">)</span>
+    <span class="c1"># Atoms that are not periodic along an axis of the potential (e.g. a</span>
+    <span class="c1"># nanoparticle, or a slab along its vacuum) are not translationally repeated</span>
+    <span class="c1"># along it, so commensurability has no meaning there.</span>
+    <span class="n">pbc</span> <span class="o">=</span> <span class="n">_pbc_in_plane_frame</span><span class="p">(</span><span class="n">atoms</span><span class="o">.</span><span class="n">pbc</span><span class="p">,</span> <span class="n">plane</span><span class="p">)</span> <span class="k">if</span> <span class="n">search</span> <span class="k">else</span> <span class="p">(</span><span class="kc">False</span><span class="p">,)</span> <span class="o">*</span> <span class="mi">3</span>
+
+    <span class="n">placed</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_placed_atoms</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Atoms</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># The atoms as the potential places them in its box: strained into a</span>
+        <span class="c1"># periodic box, or cut out of the repeated structure for a non-periodic</span>
+        <span class="c1"># potential. None for a periodic box that holds no whole repetition of</span>
+        <span class="c1"># the cell: the builder raises for one that was given, and one abTEM</span>
+        <span class="c1"># chose is only a problem once the potential is built, so the</span>
+        <span class="c1"># construction is left to proceed without commensurability, as before.</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">placed</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">needs_transform</span><span class="p">:</span>
+                <span class="n">placed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">atoms</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">periodic</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">placed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                        <span class="n">orthogonalize_cell</span><span class="p">(</span>
+                            <span class="n">atoms</span><span class="p">,</span>
+                            <span class="n">box</span><span class="o">=</span><span class="n">placed_box</span><span class="p">,</span>
+                            <span class="n">plane</span><span class="o">=</span><span class="n">plane</span><span class="p">,</span>
+                            <span class="n">origin</span><span class="o">=</span><span class="n">origin</span><span class="p">,</span>
+                            <span class="n">return_transform</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                            <span class="n">allow_transform</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                        <span class="p">)</span>
+                    <span class="p">)</span>
+                <span class="k">except</span> <span class="n">_NoWholeRepetitionError</span><span class="p">:</span>
+                    <span class="n">placed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">placed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">cut_cell</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">cell</span><span class="o">=</span><span class="n">placed_box</span><span class="p">,</span> <span class="n">plane</span><span class="o">=</span><span class="n">plane</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="n">origin</span><span class="p">)</span>
+                <span class="p">)</span>
+        <span class="k">return</span> <span class="n">placed</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+    <span class="k">if</span> <span class="n">gpts</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">sampling</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="n">_target_sampling</span><span class="p">(</span>
+                <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"potential.sampling"</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">),</span>
+                <span class="n">source</span><span class="o">=</span><span class="s2">"the configuration 'potential.sampling'"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="n">_target_sampling</span><span class="p">(</span><span class="n">sampling</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">commensurate</span><span class="p">:</span>
+            <span class="c1"># The plain grid, as `Grid` derives it from the sampling.</span>
+            <span class="n">sampling</span> <span class="o">=</span> <span class="n">target</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">extent</span> <span class="o">=</span> <span class="n">placed_box</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+            <span class="n">plain</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+                <span class="nb">max</span><span class="p">(</span><span class="n">safe_ceiling_int</span><span class="p">(</span><span class="n">extent</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">/</span> <span class="n">target</span><span class="p">[</span><span class="n">i</span><span class="p">]),</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">round_auto_derived_gpts</span><span class="p">():</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.fft</span><span class="w"> </span><span class="kn">import</span> <span class="n">next_fast_fft_size</span>
+
+                <span class="n">plain</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">next_fast_fft_size</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">plain</span><span class="p">)</span>
+
+            <span class="n">placed_atoms</span> <span class="o">=</span> <span class="n">get_placed_atoms</span><span class="p">()</span> <span class="k">if</span> <span class="n">search</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">pbc</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">placed_atoms</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="n">commensurate_gpts</span><span class="p">(</span>
+                    <span class="n">extent</span><span class="p">,</span>
+                    <span class="n">placed_atoms</span><span class="o">.</span><span class="n">positions</span><span class="p">,</span>
+                    <span class="n">target_sampling</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
+                    <span class="n">round_to_fast_fft</span><span class="o">=</span><span class="n">round_auto_derived_gpts</span><span class="p">(),</span>
+                <span class="p">)</span>
+                <span class="n">gpts</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">if</span> <span class="n">pbc</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">else</span> <span class="n">plain</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">gpts</span> <span class="o">=</span> <span class="n">plain</span>
+            <span class="n">sampling</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">if</span> <span class="n">num_slices</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">slice_thickness</span> <span class="o">=</span> <span class="p">(</span><span class="n">placed_box</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="n">num_slices</span><span class="p">,)</span> <span class="o">*</span> <span class="n">num_slices</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">slice_thickness</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">source</span> <span class="o">=</span> <span class="s2">"the configuration 'potential.slice-thickness'"</span>
+            <span class="n">target_thickness</span> <span class="o">=</span> <span class="n">_target_slice_thickness</span><span class="p">(</span>
+                <span class="n">config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"potential.slice-thickness"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">target_thickness</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> must be a single number [Å]"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">target_thickness</span> <span class="o">=</span> <span class="n">_target_slice_thickness</span><span class="p">(</span><span class="n">slice_thickness</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">target_thickness</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">placed_atoms</span> <span class="o">=</span> <span class="n">get_placed_atoms</span><span class="p">()</span> <span class="k">if</span> <span class="n">search</span> <span class="ow">and</span> <span class="n">pbc</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">placed_atoms</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">slice_thickness</span> <span class="o">=</span> <span class="n">commensurate_slice_thickness</span><span class="p">(</span>
+                    <span class="n">placed_atoms</span><span class="p">,</span> <span class="n">target_thickness</span><span class="o">=</span><span class="n">target_thickness</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">slice_thickness</span> <span class="o">=</span> <span class="n">target_thickness</span>
+
+    <span class="k">return</span> <span class="n">gpts</span><span class="p">,</span> <span class="n">sampling</span><span class="p">,</span> <span class="n">slice_thickness</span><span class="p">,</span> <span class="n">gpts_is_default</span>
+
+
 <span class="k">class</span><span class="w"> </span><span class="nc">_FieldBuilder</span><span class="p">(</span><span class="n">BaseField</span><span class="p">):</span>
     <span class="c1"># False for builders whose slices are interpolated from a calculator's grid of</span>
     <span class="c1"># the atoms' own cell rather than computed from transformed atoms: they place</span>
@@ -1655,7 +1868,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">array_object</span><span class="p">:</span> <span class="n">Type</span><span class="p">[</span><span class="n">FieldArray</span><span class="p">],</span>
         <span class="n">gpts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">sampling</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">slice_thickness</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">slice_thickness</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">exit_planes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">plane</span><span class="p">:</span> <span class="p">(</span>
             <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span>
@@ -1665,11 +1878,26 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">periodic</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">integrator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
         <span class="n">device</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">num_slices</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">commensurate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_frozen_phonons</span> <span class="o">=</span> <span class="n">_validate_frozen_phonons</span><span class="p">(</span><span class="n">atoms</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_integrator</span> <span class="o">=</span> <span class="n">integrator</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sliced_atoms</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">BaseSlicedAtoms</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_array_object</span> <span class="o">=</span> <span class="n">array_object</span>
+
+        <span class="n">gpts</span><span class="p">,</span> <span class="n">sampling</span><span class="p">,</span> <span class="n">slice_thickness</span><span class="p">,</span> <span class="n">gpts_is_default</span> <span class="o">=</span> <span class="n">_resolve_grid_and_slicing</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_frozen_phonons</span><span class="p">,</span>
+            <span class="n">gpts</span><span class="o">=</span><span class="n">gpts</span><span class="p">,</span>
+            <span class="n">sampling</span><span class="o">=</span><span class="n">sampling</span><span class="p">,</span>
+            <span class="n">slice_thickness</span><span class="o">=</span><span class="n">slice_thickness</span><span class="p">,</span>
+            <span class="n">num_slices</span><span class="o">=</span><span class="n">num_slices</span><span class="p">,</span>
+            <span class="n">commensurate</span><span class="o">=</span><span class="n">commensurate</span><span class="p">,</span>
+            <span class="n">box</span><span class="o">=</span><span class="n">box</span><span class="p">,</span>
+            <span class="n">plane</span><span class="o">=</span><span class="n">plane</span><span class="p">,</span>
+            <span class="n">origin</span><span class="o">=</span><span class="n">origin</span><span class="p">,</span>
+            <span class="n">periodic</span><span class="o">=</span><span class="n">periodic</span><span class="p">,</span>
+        <span class="p">)</span>
 
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
             <span class="n">array_object</span><span class="o">=</span><span class="n">array_object</span><span class="p">,</span>
@@ -1684,6 +1912,9 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="n">box</span><span class="o">=</span><span class="n">box</span><span class="p">,</span>
             <span class="n">periodic</span><span class="o">=</span><span class="n">periodic</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="c1"># Without a `gpts` or `sampling` the grid is a default: waves that have a</span>
+        <span class="c1"># `gpts` or `sampling` of their own override it, see `Grid.match`.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">_gpts_is_default</span> <span class="o">=</span> <span class="n">gpts_is_default</span>
 
         <span class="c1"># Every build folds atoms given far outside along z into the cell; this</span>
         <span class="c1"># says so where the potential is made, which names the caller's line for</span>
@@ -1694,6 +1925,13 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="n">_warn_if_given_atoms_far_outside_along_z</span><span class="p">(</span>
                 <span class="n">_given_configurations</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_frozen_phonons</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">plane</span>
             <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_copy_kwargs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">exclude</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span> <span class="bp">cls</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+        <span class="c1"># A copy is given the grid and the slicing as they were resolved, i.e. its</span>
+        <span class="c1"># gpts and slice thicknesses, which it uses exactly as given.</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_copy_kwargs</span><span class="p">(</span>
+            <span class="n">exclude</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">exclude</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"num_slices"</span><span class="p">,</span> <span class="s2">"commensurate"</span><span class="p">),</span> <span class="bp">cls</span><span class="o">=</span><span class="bp">cls</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_chunk_builder</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="c1"># Each build of an ensemble makes its members again, and with them the</span>
@@ -1981,7 +2219,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">        into the box when the potential is periodic. A potential built from a</span>
 <span class="sd">        configuration alone, with this potential's `gpts` (as</span>
 <span class="sd">        ``gpts=potential.gpts``; a `sampling` that derives the grid from the atoms,</span>
-<span class="sd">        such as ``"auto"``, may give the displaced atoms another grid)</span>
+<span class="sd">        such as a numeric one, may give the displaced atoms another grid)</span>
 <span class="sd">        and the same slicing, projection and `periodic`, and the default plane,</span>
 <span class="sd">        origin and box, reproduces that configuration's member of this</span>
 <span class="sd">        potential's ensemble. A non-periodic potential whose integrator is</span>
@@ -2254,36 +2492,45 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">        Atoms or FrozenPhonons defining the atomic configuration(s) used in the</span>
 <span class="sd">        independent atom model for calculating the electrostatic potential(s).</span>
 <span class="sd">    gpts : one or two int, optional</span>
-<span class="sd">        Number of grid points in `x` and `y` describing each slice of the potential.</span>
-<span class="sd">        Provide either "sampling" (spacing between consecutive grid points) or "gpts"</span>
-<span class="sd">        (total number of grid points).</span>
-<span class="sd">    sampling : one or two float or 'auto', optional</span>
-<span class="sd">        Sampling of the potential in `x` and `y` [Å].</span>
-<span class="sd">        Provide either "sampling" or "gpts". If neither is given, the sampling is</span>
-<span class="sd">        'auto' as a default: waves that are matched to the potential adopt it, unless</span>
-<span class="sd">        they have a `gpts` or `sampling` of their own, which then takes precedence.</span>
-<span class="sd">        If 'auto' is given explicitly, a `gpts` or `sampling` of the waves is not</span>
-<span class="sd">        used (with a warning), and the grid points are chosen</span>
-<span class="sd">        to be commensurate with the atom positions (closest to a default of 0.05 Å)</span>
-<span class="sd">        and, whenever compatible with commensurability, a fast FFT size (all prime</span>
-<span class="sd">        factors in {2, 3, 5, 7}); the commensurate grid nearest the target is kept</span>
-<span class="sd">        when it is already such a size. Set the configuration option</span>
-<span class="sd">        'grid.round-to-fast-fft' to False for the plain commensurate grid.</span>
-<span class="sd">        For an `AtomsEnsemble` with more than one configuration (e.g. an MD</span>
-<span class="sd">        trajectory), each configuration is an independent, generally</span>
-<span class="sd">        non-commensurate snapshot, so commensurability is not attempted and the</span>
-<span class="sd">        target sampling is used directly (rounded up to a fast FFT size).</span>
-<span class="sd">    slice_thickness : float or sequence of float or 'auto', optional</span>
-<span class="sd">        Thickness of the potential slices in the propagation direction in [Å]</span>
-<span class="sd">        (default is 'auto').</span>
-<span class="sd">        If given as a float, the number of slices is calculated by dividing the slice</span>
-<span class="sd">        thickness into the `z`-height of supercell. The slice thickness may be given as</span>
-<span class="sd">        a sequence of values for each slice, in which case an error will be thrown if</span>
-<span class="sd">        the sum of slice thicknesses is not equal to the height of the atoms.</span>
-<span class="sd">        If 'auto', slice boundaries are aligned with the crystal planes, with slices</span>
-<span class="sd">        merged to stay close to a default of 1.0 Å. As with `sampling`, this</span>
-<span class="sd">        commensurability search is skipped for an `AtomsEnsemble` with more than</span>
-<span class="sd">        one configuration, which uses a uniform 1.0 Å target thickness instead.</span>
+<span class="sd">        Number of grid points in `x` and `y` describing each slice of the potential,</span>
+<span class="sd">        used exactly as given. Provide either `sampling` or `gpts`.</span>
+<span class="sd">    sampling : one or two float, optional</span>
+<span class="sd">        Largest accepted sampling of the potential in `x` and `y` [Å]. Provide</span>
+<span class="sd">        either `sampling` or `gpts`. The number of grid points is chosen to be</span>
+<span class="sd">        commensurate with the atom positions, so that translation-equivalent</span>
+<span class="sd">        atoms are discretized identically: it is the smallest multiple of the</span>
+<span class="sd">        number of atom-plane periods along each axis that meets the sampling, and</span>
+<span class="sd">        a fast FFT size (all prime factors in {2, 3, 5, 7}) whenever that is</span>
+<span class="sd">        compatible with commensurability (see `abtem.slicing.commensurate_gpts`;</span>
+<span class="sd">        set the configuration option 'grid.round-to-fast-fft' to False for the</span>
+<span class="sd">        plain commensurate grid). The realized sampling is never coarser than</span>
+<span class="sd">        requested. Where the commensurate grid would need more than 15 % more grid</span>
+<span class="sd">        points than the plain grid, or along an axis on which the atoms are not</span>
+<span class="sd">        periodic (`pbc`), or for an `AtomsEnsemble` of several independent</span>
+<span class="sd">        configurations (e.g. an MD trajectory), the plain grid is used, rounded up to</span>
+<span class="sd">        a fast FFT size. With `commensurate=False` the sampling gives the plain grid,</span>
+<span class="sd">        as for the waves.</span>
+<span class="sd">        If neither `sampling` nor `gpts` is given, the configured default</span>
+<span class="sd">        ('potential.sampling', 0.05 Å) is used, but only as a default: waves that</span>
+<span class="sd">        are matched to the potential adopt it, unless they have a `gpts` or</span>
+<span class="sd">        `sampling` of their own, which then takes precedence.</span>
+<span class="sd">    slice_thickness : float or sequence of float, optional</span>
+<span class="sd">        Largest accepted thickness of the potential slices in the propagation</span>
+<span class="sd">        direction [Å]. If not given, the configured default</span>
+<span class="sd">        ('potential.slice-thickness', 1.0 Å) is used. Each atomic plane</span>
+<span class="sd">        lies inside its own slice, so a slice limit does not cut an atom (except at</span>
+<span class="sd">        the cell faces), with planes on a lattice along z sliced in equal steps and</span>
+<span class="sd">        neighbouring planes merged as long as the slice stays within the thickness</span>
+<span class="sd">        (see `abtem.slicing.commensurate_slice_thickness`). Planes are atoms whose z</span>
+<span class="sd">        positions agree within 0.2 Å, so with a thickness below that a slice limit</span>
+<span class="sd">        can fall inside a buckled plane. For</span>
+<span class="sd">        atoms that are not periodic along the propagation direction, an</span>
+<span class="sd">        `AtomsEnsemble` of several configurations, or with `commensurate=False`,</span>
+<span class="sd">        the height of the potential is instead divided into the fewest equal</span>
+<span class="sd">        slices that are no thicker than the thickness.</span>
+<span class="sd">        The slice thickness may also be given as a sequence of values for each slice,</span>
+<span class="sd">        which is used exactly as given; an error is raised if the sum of slice</span>
+<span class="sd">        thicknesses is not equal to the height of the potential.</span>
 <span class="sd">    parametrization : 'lobato' or 'kirkland', optional</span>
 <span class="sd">        The potential parametrization describes the radial dependence of the potential</span>
 <span class="sd">        for each element. Two of the most accurate parametrizations are available</span>
@@ -2361,6 +2608,15 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">    device : str, optional</span>
 <span class="sd">        The device used for calculating the potential, 'cpu' or 'gpu'. The default is</span>
 <span class="sd">        determined by the user configuration file.</span>
+<span class="sd">    num_slices : int, optional</span>
+<span class="sd">        Number of slices of equal thickness that the height of the potential is</span>
+<span class="sd">        divided into, used exactly as given. Provide either `slice_thickness` or</span>
+<span class="sd">        `num_slices`.</span>
+<span class="sd">    commensurate : bool, optional</span>
+<span class="sd">        If True (default), the grid and the slices derived from `sampling` and</span>
+<span class="sd">        `slice_thickness` (or their defaults) are commensurate with the atoms, as</span>
+<span class="sd">        described above. If False, they are the plain grid and uniform slices.</span>
+<span class="sd">        `gpts`, `num_slices` and a sequence of slice thicknesses are not affected.</span>
 <span class="sd">    """</span>
 
     <span class="n">_exclude_from_copy</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"parametrization"</span><span class="p">,</span> <span class="s2">"projection"</span><span class="p">)</span>
@@ -2369,8 +2625,8 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">atoms</span><span class="p">:</span> <span class="n">Atoms</span> <span class="o">|</span> <span class="n">BaseFrozenPhonons</span><span class="p">,</span>
         <span class="n">gpts</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">sampling</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">slice_thickness</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"auto"</span><span class="p">,</span>
+        <span class="n">sampling</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">slice_thickness</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">parametrization</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Parametrization</span> <span class="o">=</span> <span class="s2">"lobato"</span><span class="p">,</span>
         <span class="n">projection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"infinite"</span><span class="p">,</span>
         <span class="n">exit_planes</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2382,134 +2638,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">periodic</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">integrator</span><span class="p">:</span> <span class="n">FieldIntegrator</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">device</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">num_slices</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">commensurate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">):</span>
-        <span class="n">origin</span> <span class="o">=</span> <span class="n">_validate_origin</span><span class="p">(</span><span class="n">origin</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">box</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">box</span> <span class="o">=</span> <span class="n">_validate_box</span><span class="p">(</span><span class="n">box</span><span class="p">)</span>
-
-        <span class="c1"># With neither `gpts` nor `sampling`, the grid is chosen as for</span>
-        <span class="c1"># `sampling="auto"`, but only as a default: waves that have a `gpts` or</span>
-        <span class="c1"># `sampling` of their own override it, see `Grid.match`.</span>
-        <span class="n">default_grid</span> <span class="o">=</span> <span class="n">gpts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">sampling</span> <span class="ow">is</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">default_grid</span><span class="p">:</span>
-            <span class="n">sampling</span> <span class="o">=</span> <span class="s2">"auto"</span>
-        <span class="n">auto_grid</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sampling</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">sampling</span> <span class="o">==</span> <span class="s2">"auto"</span>
-
-        <span class="n">frozen_phonons</span> <span class="o">=</span> <span class="n">_validate_frozen_phonons</span><span class="p">(</span><span class="n">atoms</span><span class="p">)</span>
-        <span class="n">atoms_obj</span> <span class="o">=</span> <span class="n">frozen_phonons</span><span class="o">.</span><span class="n">atoms</span>
-        <span class="c1"># A multi-configuration `AtomsEnsemble` (e.g. an MD trajectory) has no</span>
-        <span class="c1"># shared reference lattice: each configuration is an independent,</span>
-        <span class="c1"># generally non-commensurate snapshot, and `atoms_obj` here is only the</span>
-        <span class="c1"># first frame. A single-configuration `AtomsEnsemble` has no such</span>
-        <span class="c1"># ambiguity — that one frame *is* the configuration, just as it would be</span>
-        <span class="c1"># if passed as plain `Atoms` — so only skip commensurability search when</span>
-        <span class="c1"># there is genuinely more than one configuration to be ambiguous about.</span>
-        <span class="n">has_multiple_configs</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="nb">isinstance</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="p">,</span> <span class="n">AtomsEnsemble</span><span class="p">)</span> <span class="ow">and</span> <span class="n">frozen_phonons</span><span class="o">.</span><span class="n">num_configs</span> <span class="o">&gt;</span> <span class="mi">1</span>
-        <span class="p">)</span>
-
-        <span class="k">def</span><span class="w"> </span><span class="nf">_placed_atoms</span><span class="p">(</span><span class="n">placed_box</span><span class="p">):</span>
-            <span class="c1"># The atoms as the potential places them in its box: strained into a</span>
-            <span class="c1"># periodic box, or cut out of the repeated structure for a</span>
-            <span class="c1"># non-periodic potential.</span>
-            <span class="k">if</span> <span class="n">periodic</span><span class="p">:</span>
-                <span class="k">return</span> <span class="n">orthogonalize_cell</span><span class="p">(</span>
-                    <span class="n">atoms_obj</span><span class="p">,</span>
-                    <span class="n">box</span><span class="o">=</span><span class="n">placed_box</span><span class="p">,</span>
-                    <span class="n">plane</span><span class="o">=</span><span class="n">plane</span><span class="p">,</span>
-                    <span class="n">origin</span><span class="o">=</span><span class="n">origin</span><span class="p">,</span>
-                    <span class="n">return_transform</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-                    <span class="n">allow_transform</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-                <span class="p">)</span>
-            <span class="k">return</span> <span class="n">cut_cell</span><span class="p">(</span><span class="n">atoms_obj</span><span class="p">,</span> <span class="n">cell</span><span class="o">=</span><span class="n">placed_box</span><span class="p">,</span> <span class="n">plane</span><span class="o">=</span><span class="n">plane</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="n">origin</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">sampling</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">gpts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="s2">"Cannot specify both gpts and sampling='auto'"</span>
-                <span class="p">)</span>
-            <span class="n">cell</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">atoms_obj</span><span class="o">.</span><span class="n">cell</span><span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">atoms_obj</span><span class="o">.</span><span class="n">pbc</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">all</span><span class="p">()</span> <span class="ow">or</span> <span class="n">has_multiple_configs</span><span class="p">:</span>
-                <span class="c1"># Non-periodic in xy (e.g. a nanoparticle): atom positions are not</span>
-                <span class="c1"># translationally repeated, so commensurability has no meaning and</span>
-                <span class="c1"># the period-search algorithm may produce spurious results for</span>
-                <span class="c1"># arbitrary rotations. A multi-configuration `AtomsEnsemble` has</span>
-                <span class="c1"># the same problem: the chosen grid is applied to every frame</span>
-                <span class="c1"># regardless, and searching for commensurate planes in one</span>
-                <span class="c1"># arbitrary frame is meaningless. Just use the target sampling</span>
-                <span class="c1"># directly, rounded up to a fast FFT size (no commensurability</span>
-                <span class="c1"># constrains the grid here, so rounding is free).</span>
-                <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.fft</span><span class="w"> </span><span class="kn">import</span> <span class="n">next_fast_fft_size</span>
-
-                <span class="c1"># The extent the builder gives the potential: the box, else the</span>
-                <span class="c1"># cell rotated to the plane and made orthogonal when it needs a</span>
-                <span class="c1"># transform, else the cell itself.</span>
-                <span class="k">if</span> <span class="n">box</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">extent</span> <span class="o">=</span> <span class="n">box</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
-                <span class="k">elif</span> <span class="n">_require_cell_transform</span><span class="p">(</span>
-                    <span class="n">cell</span><span class="p">,</span> <span class="n">box</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">plane</span><span class="o">=</span><span class="n">plane</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="n">origin</span>
-                <span class="p">):</span>
-                    <span class="n">extent</span> <span class="o">=</span> <span class="n">_default_box</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">plane</span><span class="p">)[:</span><span class="mi">2</span><span class="p">]</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="n">extent</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">cell</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">cell</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]))</span>
-                <span class="n">gpts</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">safe_ceiling_int</span><span class="p">(</span><span class="n">extent</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">/</span> <span class="mf">0.05</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
-                <span class="k">if</span> <span class="n">round_auto_derived_gpts</span><span class="p">():</span>
-                    <span class="n">gpts</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">next_fast_fft_size</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">gpts</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">_require_cell_transform</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">box</span><span class="o">=</span><span class="n">box</span><span class="p">,</span> <span class="n">plane</span><span class="o">=</span><span class="n">plane</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="n">origin</span><span class="p">):</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">plane</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-                    <span class="k">raise</span> <span class="ne">NotImplementedError</span>
-                <span class="k">if</span> <span class="n">box</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">auto_box</span> <span class="o">=</span> <span class="n">box</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="n">auto_box</span> <span class="o">=</span> <span class="n">_default_box</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">plane</span><span class="p">)</span>
-                <span class="n">extent</span> <span class="o">=</span> <span class="n">auto_box</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
-                <span class="c1"># Place the atoms in the box so positions match the extent</span>
-                <span class="n">_auto_atoms</span> <span class="o">=</span> <span class="n">_placed_atoms</span><span class="p">(</span><span class="n">auto_box</span><span class="p">)</span>
-                <span class="n">gpts</span> <span class="o">=</span> <span class="n">commensurate_gpts</span><span class="p">(</span>
-                    <span class="n">extent</span><span class="p">,</span>
-                    <span class="n">_auto_atoms</span><span class="o">.</span><span class="n">positions</span><span class="p">,</span>
-                    <span class="n">target_sampling</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span>
-                    <span class="n">round_to_fast_fft</span><span class="o">=</span><span class="n">round_auto_derived_gpts</span><span class="p">(),</span>
-                <span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">box</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                    <span class="n">extent</span> <span class="o">=</span> <span class="n">box</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
-                    <span class="n">_auto_atoms</span> <span class="o">=</span> <span class="n">atoms_obj</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="n">extent</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">cell</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">cell</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]))</span>
-                    <span class="n">_auto_atoms</span> <span class="o">=</span> <span class="n">atoms_obj</span>
-                <span class="n">gpts</span> <span class="o">=</span> <span class="n">commensurate_gpts</span><span class="p">(</span>
-                    <span class="n">extent</span><span class="p">,</span>
-                    <span class="n">_auto_atoms</span><span class="o">.</span><span class="n">positions</span><span class="p">,</span>
-                    <span class="n">target_sampling</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span>
-                    <span class="n">round_to_fast_fft</span><span class="o">=</span><span class="n">round_auto_derived_gpts</span><span class="p">(),</span>
-                <span class="p">)</span>
-            <span class="n">sampling</span> <span class="o">=</span> <span class="kc">None</span>
-
-        <span class="k">if</span> <span class="n">slice_thickness</span> <span class="o">==</span> <span class="s2">"auto"</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">atoms_obj</span><span class="o">.</span><span class="n">pbc</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_multiple_configs</span><span class="p">:</span>
-                <span class="c1"># Periodic in z: align slice boundaries with the crystal planes</span>
-                <span class="c1"># of the atoms as they are placed in the potential's box.</span>
-                <span class="n">plane_atoms</span> <span class="o">=</span> <span class="n">atoms_obj</span>
-                <span class="k">if</span> <span class="n">_require_cell_transform</span><span class="p">(</span>
-                    <span class="n">atoms_obj</span><span class="o">.</span><span class="n">cell</span><span class="p">,</span> <span class="n">box</span><span class="o">=</span><span class="n">box</span><span class="p">,</span> <span class="n">plane</span><span class="o">=</span><span class="n">plane</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="n">origin</span>
-                <span class="p">):</span>
-                    <span class="k">if</span> <span class="n">box</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                        <span class="n">st_box</span> <span class="o">=</span> <span class="n">box</span>
-                    <span class="k">else</span><span class="p">:</span>
-                        <span class="n">st_box</span> <span class="o">=</span> <span class="n">_default_box</span><span class="p">(</span><span class="n">atoms_obj</span><span class="o">.</span><span class="n">cell</span><span class="p">,</span> <span class="n">plane</span><span class="p">)</span>
-                    <span class="n">plane_atoms</span> <span class="o">=</span> <span class="n">_placed_atoms</span><span class="p">(</span><span class="n">st_box</span><span class="p">)</span>
-                <span class="n">slice_thickness</span> <span class="o">=</span> <span class="n">commensurate_slice_thickness</span><span class="p">(</span>
-                    <span class="n">plane_atoms</span><span class="p">,</span> <span class="n">target_thickness</span><span class="o">=</span><span class="mf">1.0</span>
-                <span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="c1"># Non-periodic in z (e.g. a nanoparticle or slab in vacuum), or a</span>
-                <span class="c1"># multi-configuration `AtomsEnsemble` (independent snapshots with</span>
-                <span class="c1"># no shared commensurate lattice, see the sampling branch above):</span>
-                <span class="c1"># crystal-plane commensurability is not applicable; use a uniform</span>
-                <span class="c1"># target thickness and let _validate_slice_thickness divide evenly.</span>
-                <span class="n">slice_thickness</span> <span class="o">=</span> <span class="mf">1.0</span>
-
         <span class="k">if</span> <span class="n">integrator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">projection</span> <span class="o">==</span> <span class="s2">"finite"</span><span class="p">:</span>
                 <span class="n">integrator</span> <span class="o">=</span> <span class="n">QuadratureProjectionIntegrals</span><span class="p">(</span>
@@ -2535,10 +2666,9 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="n">box</span><span class="o">=</span><span class="n">box</span><span class="p">,</span>
             <span class="n">periodic</span><span class="o">=</span><span class="n">periodic</span><span class="p">,</span>
             <span class="n">integrator</span><span class="o">=</span><span class="n">integrator</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">_gpts_is_default</span> <span class="o">=</span> <span class="n">default_grid</span>
-        <span class="c1"># A default is overridden quietly; an explicit 'auto' is warned about.</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">_gpts_are_auto</span> <span class="o">=</span> <span class="n">auto_grid</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">default_grid</span></div>
+            <span class="n">num_slices</span><span class="o">=</span><span class="n">num_slices</span><span class="p">,</span>
+            <span class="n">commensurate</span><span class="o">=</span><span class="n">commensurate</span><span class="p">,</span>
+        <span class="p">)</span></div>
 
 
 
@@ -3251,6 +3381,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_snapshots_displaced_along_beam</span><span class="p">(</span><span class="n">snapshots</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether any snapshot moves an atom along the beam relative to the first.</span>
+<span class="sd">    Snapshots that are not in memory (a dask array) count as displaced, since</span>
+<span class="sd">    they cannot be inspected without computing them."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">snapshots</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">snapshots</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">atoms</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">atoms</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="k">else</span> <span class="n">atoms</span>
+        <span class="k">for</span> <span class="n">atoms</span> <span class="ow">in</span> <span class="n">snapshots</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+    <span class="p">]</span>
+    <span class="n">reference</span> <span class="o">=</span> <span class="n">snapshots</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">positions</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">atoms</span> <span class="ow">in</span> <span class="n">snapshots</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">atoms</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span>
+            <span class="n">atoms</span><span class="o">.</span><span class="n">positions</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">reference</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_displaced_along_beam</span><span class="p">(</span><span class="n">unit</span><span class="p">:</span> <span class="n">BasePotential</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the configurations of `unit` may displace atoms along the beam:</span>
+<span class="sd">    frozen phonons with a z direction, or snapshots of an ensemble of atoms whose</span>
+<span class="sd">    z coordinates differ. The configurations of a precomputed potential cannot be</span>
+<span class="sd">    inspected."""</span>
+    <span class="k">while</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="n">CrystalPotential</span><span class="p">):</span>
+        <span class="n">unit</span> <span class="o">=</span> <span class="n">unit</span><span class="o">.</span><span class="n">potential_unit</span>
+    <span class="n">frozen_phonons</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="s2">"frozen_phonons"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="p">,</span> <span class="n">FrozenPhonons</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"z"</span> <span class="ow">in</span> <span class="n">frozen_phonons</span><span class="o">.</span><span class="n">directions</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="p">,</span> <span class="n">AtomsEnsemble</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">_snapshots_displaced_along_beam</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="o">.</span><span class="n">trajectory</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="p">,</span> <span class="n">EnergyResolvedAtomsEnsemble</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">_snapshots_displaced_along_beam</span><span class="p">(</span><span class="n">frozen_phonons</span><span class="o">.</span><span class="n">snapshots</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_has_finite_projection</span><span class="p">(</span><span class="n">unit</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Whether `unit` is an IAM potential with a finite projection, the only kind</span>
 <span class="sd">    whose slices near a surface depend on the atoms beyond it."""</span>
@@ -3429,6 +3595,45 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">        unit that is not a `Potential` (a precomputed `PotentialArray`,</span>
 <span class="sd">        `GPAWPotential`) cannot be recalculated, and its surface slices are left as</span>
 <span class="sd">        they are.</span>
+<span class="sd">    mixing : str, optional</span>
+<span class="sd">        How the configurations of a unit with frozen phonons are combined in</span>
+<span class="sd">        every slice. ``"random"`` (default) draws one configuration per lateral</span>
+<span class="sd">        tile, which needs a pool large enough that the tiles rarely</span>
+<span class="sd">        repeat a configuration; a small, heavily reused pool gives spurious</span>
+<span class="sd">        coherent features near the HOLZ rings.</span>
+
+<span class="sd">        ``"phase_scramble"`` combines all configurations of the unit in every</span>
+<span class="sd">        slice, as the sum of their transmission functions with independent</span>
+<span class="sd">        random phases, divided by their number (the phase scrambling algorithm of</span>
+<span class="sd">        B.G. Mendis, Microsc. Microanal. 29 (2023) 1111). A single pass then</span>
+<span class="sd">        samples all frozen-phonon pathways at once, so a small pool gives a</span>
+<span class="sd">        smooth thermal diffuse background. The pool is the unit's own, and a</span>
+<span class="sd">        unit without frozen phonons is not mixed. One set of phases mixes the</span>
+<span class="sd">        whole slice, so tiles of a mixed unit would be identical and put all</span>
+<span class="sd">        the scattering on the unit's reciprocal lattice: the unit must span the</span>
+<span class="sd">        lateral cell, and ``repetitions[:2]`` other than ``(1, 1)`` raise a</span>
+<span class="sd">        ValueError for a unit of more than one configuration. The</span>
+<span class="sd">        configurations should not be displaced along the beam</span>
+<span class="sd">        (``directions="xy"``), since an atom that crosses a slice</span>
+<span class="sd">        boundary in some configurations but not others adds pathways that do</span>
+<span class="sd">        not conserve the atoms, which strongly suppresses the Bragg-disk</span>
+<span class="sd">        contrast. A warning is given for frozen phonons with a z direction and</span>
+<span class="sd">        for an ensemble of atoms whose snapshots differ in z (a lazy trajectory,</span>
+<span class="sd">        which cannot be inspected without computing it, always warns).</span>
+
+<span class="sd">        The mixed slices are transmission functions, so they depend on the</span>
+<span class="sd">        energy and are only generated by ``generate_slices(energy=...)``, which</span>
+<span class="sd">        the Fourier multislice calls. Building, iterating and chunking the</span>
+<span class="sd">        crystal raise ``NotImplementedError``, as do the scattering matrix, the</span>
+<span class="sd">        core-loss multislice and `RealSpaceMultislice`. A mixed transmission</span>
+<span class="sd">        function is not unitary, so the multislice rescales every wave function</span>
+<span class="sd">        to its incident intensity after every slice. This also keeps the</span>
+<span class="sd">        intensity a static potential loses (beyond the antialiasing aperture,</span>
+<span class="sd">        or to an absorptive potential), so absolute intensities, such as those of</span>
+<span class="sd">        a thickness series, differ from those of ``mixing="random"``. The</span>
+<span class="sd">        complex transmission functions of the configurations are made on the</span>
+<span class="sd">        unit cell as the slices are first needed and are kept for the run, so</span>
+<span class="sd">        mixing holds up to twice the memory of the pool on top of it.</span>
 <span class="sd">    """</span>
 
     <span class="c1"># Derived state: the sliced atoms, as on _FieldBuilderFromAtoms (built by</span>
@@ -3452,6 +3657,7 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="c1"># of its unit, or none when it has member seeds.</span>
     <span class="n">_shared_pool</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">_member_pools</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_mixing</span> <span class="o">=</span> <span class="s2">"random"</span>
 
     <span class="c1"># `_holding_build_state` sets it on the instance for the duration of the</span>
     <span class="c1"># context and restores the previous value.</span>
@@ -3469,6 +3675,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">seeds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">ensemble_mean</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="n">correct_surfaces</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">mixing</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"random"</span><span class="p">,</span>
         <span class="n">_root_seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="c1"># _root_seed is given when a crystal is rebuilt, e.g. for a lazy block</span>
@@ -3530,6 +3737,11 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="n">periodic</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">)</span>
 
+        <span class="k">if</span> <span class="n">mixing</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"random"</span><span class="p">,</span> <span class="s2">"phase_scramble"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"mixing must be 'random' or 'phase_scramble', got '</span><span class="si">{</span><span class="n">mixing</span><span class="si">}</span><span class="s2">'"</span>
+            <span class="p">)</span>
+
         <span class="bp">self</span><span class="o">.</span><span class="n">_potential_unit</span> <span class="o">=</span> <span class="n">potential_unit</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_repetitions</span> <span class="o">=</span> <span class="n">repetitions</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_ensemble_mean</span> <span class="o">=</span> <span class="n">ensemble_mean</span>
@@ -3555,6 +3767,24 @@ document.addEventListener("DOMContentLoaded", () => {
                         <span class="s2">"correct_surfaces=False to the crystal that corrects them."</span>
                     <span class="p">)</span>
                 <span class="n">unit</span> <span class="o">=</span> <span class="n">unit</span><span class="o">.</span><span class="n">potential_unit</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mixing</span> <span class="o">=</span> <span class="n">mixing</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_phase_scrambles</span> <span class="ow">and</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">repetitions</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span> <span class="o">!=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"mixing='phase_scramble' mixes every slice with one set of phases, "</span>
+                <span class="s2">"so the lateral tiles of the unit would be identical and all the "</span>
+                <span class="s2">"scattering would lie on the unit's reciprocal lattice. Give the "</span>
+                <span class="s2">"crystal a unit that spans the lateral cell (repetitions[:2] == "</span>
+                <span class="sa">f</span><span class="s2">"(1, 1), got </span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">repetitions</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span><span class="si">}</span><span class="s2">) or use mixing='random'."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_phase_scrambles</span> <span class="ow">and</span> <span class="n">_displaced_along_beam</span><span class="p">(</span><span class="n">potential_unit</span><span class="p">):</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                <span class="s2">"mixing='phase_scramble' combines the configurations of the unit "</span>
+                <span class="s2">"in every slice, and its frozen phonons are displaced along the "</span>
+                <span class="s2">"beam: an atom that crosses a slice boundary in some "</span>
+                <span class="s2">"configurations but not others strongly suppresses the Bragg-disk "</span>
+                <span class="s2">"contrast. Use frozen phonons with directions='xy'."</span><span class="p">,</span>
+                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sliced_atoms</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">BaseSlicedAtoms</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_root_seed</span> <span class="o">=</span> <span class="n">root_seed</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_shared_pool</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">PotentialArray</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
@@ -3591,6 +3821,72 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="k">return</span> <span class="mi">1</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_seeds</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mixing</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""How the configurations of the unit are combined in every slice."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mixing</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_phase_scrambles</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether the slices are phase-scrambled transmission functions: with</span>
+<span class="sd">        ``mixing="phase_scramble"`` and a unit of more than one configuration."""</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_mixing</span> <span class="o">==</span> <span class="s2">"phase_scramble"</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">potential_unit</span><span class="o">.</span><span class="n">num_configurations</span> <span class="o">&gt;</span> <span class="mi">1</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_require_unmixed</span><span class="p">(</span><span class="s2">"Iterating over the slices"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__iter__</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_require_unmixed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_phase_scrambles</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2"> is not supported for mixing='phase_scramble': the mixed "</span>
+                <span class="s2">"slices are transmission functions, which depend on the energy. "</span>
+                <span class="s2">"Use generate_slices(energy=...) or the Fourier multislice."</span>
+            <span class="p">)</span>
+
+<div class="viewcode-block" id="CrystalPotential.build">
+<a class="viewcode-back" href="../../../reference/api/apidocs/abtem/abtem.potentials.iam.html#abtem.potentials.iam.CrystalPotential.build">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">first_slice</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="n">last_slice</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">max_batch</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">lazy</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">_members</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FieldArray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Build the potential.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        first_slice : int, optional</span>
+<span class="sd">            Index of the first slice of the generated potential.</span>
+<span class="sd">        last_slice : int, optional</span>
+<span class="sd">            Index of the last slice of the generated potential</span>
+<span class="sd">        max_batch : int or str, optional</span>
+<span class="sd">            Maximum number of slices to calculate in task. Default is 1.</span>
+<span class="sd">        lazy : bool, optional</span>
+<span class="sd">            If True, create the wave functions lazily, otherwise, calculate instantly.</span>
+<span class="sd">            If None, this defaults to the value set in the configuration file.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        potential_array : PotentialArray</span>
+<span class="sd">            The built potential as an array.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        NotImplementedError</span>
+<span class="sd">            For ``mixing="phase_scramble"``, whose slices are transmission</span>
+<span class="sd">            functions.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_require_unmixed</span><span class="p">(</span><span class="s2">"build()"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">first_slice</span><span class="p">,</span> <span class="n">last_slice</span><span class="p">,</span> <span class="n">max_batch</span><span class="p">,</span> <span class="n">lazy</span><span class="p">,</span> <span class="n">_members</span><span class="p">)</span></div>
+
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">seeds</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -3891,7 +4187,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="c1"># one task of this graph, which every block depends on; it</span>
                 <span class="c1"># derives the pool from the graph's one copy of the unit</span>
                 <span class="n">shared_pool</span> <span class="o">=</span> <span class="n">dask</span><span class="o">.</span><span class="n">delayed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_build_shared_pool</span><span class="p">)(</span>
-                    <span class="n">lazy_unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_lateral_tiles</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_repetitions</span>
+                    <span class="n">lazy_unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_min_pool_size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_repetitions</span>
                 <span class="p">)</span>
             <span class="k">elif</span> <span class="n">shared_pool</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">shared_pool</span> <span class="o">=</span> <span class="n">dask</span><span class="o">.</span><span class="n">delayed</span><span class="p">(</span><span class="n">shared_pool</span><span class="p">)</span>
@@ -3936,7 +4232,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="n">potential_unit</span> <span class="o">=</span> <span class="n">potential_unit</span><span class="o">.</span><span class="n">ensure_computed</span><span class="p">(</span><span class="n">progress_bar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">build_pool</span><span class="p">:</span>
                 <span class="n">shared_pool</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_shared_pool</span><span class="p">(</span>
-                    <span class="n">potential_unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_lateral_tiles</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_repetitions</span>
+                    <span class="n">potential_unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_min_pool_size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_repetitions</span>
                 <span class="p">)</span>
             <span class="k">elif</span> <span class="n">pool_per_member</span> <span class="ow">and</span> <span class="n">member_pools</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hold_member_pools</span><span class="p">:</span>
                 <span class="n">member_pools</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_member_pools</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_member_pools</span><span class="p">(</span>
@@ -3975,7 +4271,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="w">        </span><span class="sd">"""The pools of the members of this crystal, one for each seed, made by</span>
 <span class="sd">        `build` (`_build_member_pool`, or a delayed version of it)."""</span>
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
-            <span class="n">build</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_lateral_tiles</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_repetitions</span><span class="p">)</span>
+            <span class="n">build</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_min_pool_size</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_repetitions</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">seed</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span>
         <span class="p">)</span>
 
@@ -3995,7 +4291,11 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="bp">self</span><span class="o">.</span><span class="n">_member_pools</span> <span class="o">=</span> <span class="n">prior_pools</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_n_lateral_tiles</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_min_pool_size</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The number of configurations the pool is enlarged to (see `_pool_unit`):</span>
+<span class="sd">        the number of lateral tiles, which is 1 for a phase-scrambled crystal, since</span>
+<span class="sd">        `__init__` refuses its lateral repetitions. A unit of one configuration is</span>
+<span class="sd">        not enlarged, whatever this returns."""</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">repetitions</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">repetitions</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
     <span class="nd">@classmethod</span>
@@ -4026,7 +4326,7 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="k">def</span><span class="w"> </span><span class="nf">_pool_unit_for_member</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">member_seed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">BasePotential</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The unit to draw pool configurations from for one ensemble member, or</span>
 <span class="sd">        for the single default builder (see `_pool_unit`)."""</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pool_unit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">potential_unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_lateral_tiles</span><span class="p">,</span> <span class="n">member_seed</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pool_unit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">potential_unit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_min_pool_size</span><span class="p">,</span> <span class="n">member_seed</span><span class="p">)</span>
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_build_shared_pool</span><span class="p">(</span>
@@ -4271,6 +4571,20 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="c1"># and CuPy kernels from running concurrently.</span>
         <span class="k">return</span> <span class="n">potentials</span><span class="o">.</span><span class="n">ensure_computed</span><span class="p">(</span><span class="n">scheduler</span><span class="o">=</span><span class="s2">"synchronous"</span><span class="p">,</span> <span class="n">progress_bar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_mixing_rng</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">:</span>
+        <span class="c1"># The seed of the first member, as the pool uses (see `_built_pool`), or,</span>
+        <span class="c1"># without seeds, the crystal's root seed, so every call draws the same.</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">SeedSequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_root_seed</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_draw_scramble_phases</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_configs</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The random phases [cycles] with which ``mixing="phase_scramble"``</span>
+<span class="sd">        combines the pool configurations: ``n_configs - 1`` for every slice of</span>
+<span class="sd">        the crystal (the first configuration keeps phase zero). Drawn for the</span>
+<span class="sd">        whole crystal at once, so every chunk of it sees the same phases."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mixing_rng</span><span class="p">()</span><span class="o">.</span><span class="n">random</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pool_indices</span><span class="p">()),</span> <span class="n">n_configs</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_draw_mosaic</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_configs</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""The pool configuration of every repeated unit of the crystal, drawn</span>
 <span class="sd">        from a pool of `n_configs` configurations: an index into the pool for</span>
@@ -4288,10 +4602,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="k">if</span> <span class="n">n_configs</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">SeedSequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_root_seed</span><span class="p">))</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mixing_rng</span><span class="p">()</span>
 
         <span class="n">tile_xy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">repetitions</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
         <span class="n">n_tiles</span> <span class="o">=</span> <span class="n">tile_xy</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">tile_xy</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
@@ -4346,6 +4657,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">first_slice</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">last_slice</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">return_depth</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">energy</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Generate the slices for the potential.</span>
@@ -4358,12 +4670,28 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">            Index of the last slice of the generated potential.</span>
 <span class="sd">        return_depth : bool</span>
 <span class="sd">            If True, return the depth of each generated slice.</span>
+<span class="sd">        energy : float, optional</span>
+<span class="sd">            Electron energy [eV]. Required for ``mixing="phase_scramble"``, whose</span>
+<span class="sd">            slices are transmission functions; not used otherwise.</span>
 
-<span class="sd">        Yields</span>
-<span class="sd">        ------</span>
-<span class="sd">        slices : generator of numpy.ndarray</span>
-<span class="sd">            Generator for the array of slices.</span>
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        slices : generator of PotentialArray or TransmissionFunction</span>
+<span class="sd">            Generator for the array of slices, which are `TransmissionFunction`</span>
+<span class="sd">            objects for ``mixing="phase_scramble"``.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_phase_scrambles</span> <span class="ow">and</span> <span class="n">energy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_require_unmixed</span><span class="p">(</span><span class="s2">"generate_slices() without energy"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generate_slices</span><span class="p">(</span><span class="n">first_slice</span><span class="p">,</span> <span class="n">last_slice</span><span class="p">,</span> <span class="n">return_depth</span><span class="p">,</span> <span class="n">energy</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_generate_slices</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">first_slice</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">last_slice</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
+        <span class="n">return_depth</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">energy</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span>
+    <span class="p">):</span>
         <span class="n">potentials</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_built_pool</span><span class="p">()</span>
 
         <span class="n">first_slice</span><span class="p">,</span> <span class="n">last_slice</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_slice_range</span><span class="p">(</span><span class="n">first_slice</span><span class="p">,</span> <span class="n">last_slice</span><span class="p">)</span>
@@ -4406,6 +4734,37 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="n">tiled_cache</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">slic</span>
             <span class="k">return</span> <span class="n">slic</span>
 
+        <span class="n">use_phase_scramble</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_phase_scrambles</span>
+
+        <span class="k">if</span> <span class="n">use_phase_scramble</span><span class="p">:</span>
+            <span class="n">sigma</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">energy2sigma</span><span class="p">(</span><span class="n">energy</span><span class="p">))</span>
+            <span class="n">antialias</span> <span class="o">=</span> <span class="n">AntialiasAperture</span><span class="p">()</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">_phase_scrambled_slice</span><span class="p">(</span><span class="n">global_idx</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">j</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TransmissionFunction</span><span class="p">:</span>
+                <span class="c1"># Mendis 2023, eq. 7c: Q'(r) = (1 / N) sum_n exp(i theta_n) Q_n(r),</span>
+                <span class="c1"># one set of phases over the whole slice (`__init__` refuses</span>
+                <span class="c1"># lateral tiles). The Q_n are made one at a time and not kept:</span>
+                <span class="c1"># each lazy block runs its own generator, so a cache of them would</span>
+                <span class="c1"># be held once per block computed at the same time.</span>
+                <span class="n">combined</span> <span class="o">=</span> <span class="n">complex_exponential</span><span class="p">(</span><span class="n">sigma</span> <span class="o">*</span> <span class="n">_pool_array</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">j</span><span class="p">])</span>
+                <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">phase</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">scramble_phases</span><span class="p">[</span><span class="n">global_idx</span><span class="p">],</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+                    <span class="c1"># a Python scalar keeps the precision of the array on every</span>
+                    <span class="c1"># backend</span>
+                    <span class="n">combined</span> <span class="o">+=</span> <span class="nb">complex</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="mi">2</span><span class="n">j</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">phase</span><span class="p">))</span> <span class="o">*</span> <span class="p">(</span>
+                        <span class="n">complex_exponential</span><span class="p">(</span><span class="n">sigma</span> <span class="o">*</span> <span class="n">_pool_array</span><span class="p">[</span><span class="n">n</span><span class="p">,</span> <span class="n">j</span><span class="p">])</span>
+                    <span class="p">)</span>
+                <span class="n">combined</span> <span class="o">=</span> <span class="n">combined</span><span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">/</span> <span class="n">n_configs</span>
+                <span class="c1"># the multislice step does not bandlimit a TransmissionFunction</span>
+                <span class="k">return</span> <span class="n">antialias</span><span class="o">.</span><span class="n">bandlimit</span><span class="p">(</span>
+                    <span class="n">TransmissionFunction</span><span class="p">(</span>
+                        <span class="n">combined</span><span class="p">,</span>
+                        <span class="n">slice_thickness</span><span class="o">=</span><span class="p">(</span><span class="n">potentials</span><span class="o">.</span><span class="n">slice_thickness</span><span class="p">[</span><span class="n">j</span><span class="p">],),</span>
+                        <span class="n">extent</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">extent</span><span class="p">,</span>
+                        <span class="n">energy</span><span class="o">=</span><span class="n">energy</span><span class="p">,</span>
+                    <span class="p">),</span>
+                    <span class="n">in_place</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="p">)</span>
+
         <span class="k">def</span><span class="w"> </span><span class="nf">_mosaic_slice</span><span class="p">(</span><span class="n">config_tiles</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">j</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PotentialArray</span><span class="p">:</span>
             <span class="c1"># Assemble pool slice ``j`` of the lateral supercell by placing an</span>
             <span class="c1"># *independently drawn* pool configuration at every lateral</span>
@@ -4433,8 +4792,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         <span class="c1"># The whole mosaic is drawn up front, whatever the requested window, so</span>
         <span class="c1"># that different chunks of the same crystal see the same per-layer</span>
-        <span class="c1"># configuration draws (see _draw_mosaic).</span>
-        <span class="n">drawn_tiles</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_draw_mosaic</span><span class="p">(</span><span class="n">n_configs</span><span class="p">)</span>
+        <span class="c1"># configuration draws (see _draw_mosaic). Phase scrambling combines every</span>
+        <span class="c1"># pool configuration in every slice instead of drawing a mosaic; its</span>
+        <span class="c1"># phases are drawn up front for the same reason.</span>
+        <span class="k">if</span> <span class="n">use_phase_scramble</span><span class="p">:</span>
+            <span class="n">drawn_tiles</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">scramble_phases</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_draw_scramble_phases</span><span class="p">(</span><span class="n">n_configs</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">drawn_tiles</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_draw_mosaic</span><span class="p">(</span><span class="n">n_configs</span><span class="p">)</span>
 
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">repetitions</span><span class="p">[</span><span class="mi">2</span><span class="p">]):</span>
             <span class="c1"># An independent displaced realisation per unit cell in the x, y</span>
@@ -4457,7 +4822,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="c1"># The slice of the pool this slice of the crystal is drawn</span>
                     <span class="c1"># from: its unit's, or one calculated with a surface.</span>
                     <span class="n">pool_idx</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">pool_indices</span><span class="p">[</span><span class="n">global_idx</span><span class="p">])</span>
-                    <span class="k">if</span> <span class="n">config_tiles</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">use_phase_scramble</span><span class="p">:</span>
+                        <span class="n">slic</span> <span class="o">=</span> <span class="n">_phase_scrambled_slice</span><span class="p">(</span><span class="n">global_idx</span><span class="p">,</span> <span class="n">pool_idx</span><span class="p">)</span>
+                    <span class="k">elif</span> <span class="n">config_tiles</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                         <span class="n">slic</span> <span class="o">=</span> <span class="n">_tiled_slice</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">pool_idx</span><span class="p">)</span>
                     <span class="k">else</span><span class="p">:</span>
                         <span class="n">slic</span> <span class="o">=</span> <span class="n">_mosaic_slice</span><span class="p">(</span><span class="n">config_tiles</span><span class="p">,</span> <span class="n">pool_idx</span><span class="p">)</span>
@@ -4478,8 +4845,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="n">global_idx</span> <span class="o">+=</span> <span class="mi">1</span>
 
                 <span class="k">if</span> <span class="n">global_idx</span> <span class="o">&gt;=</span> <span class="n">last_slice</span><span class="p">:</span>
-                    <span class="k">return</span></div>
-
+                    <span class="k">return</span>
 
 <div class="viewcode-block" id="CrystalPotential.generate_chunked_slices">
 <a class="viewcode-back" href="../../../reference/api/apidocs/abtem/abtem.potentials.iam.html#abtem.potentials.iam.CrystalPotential.generate_chunked_slices">[docs]</a>
@@ -4505,7 +4871,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <span class="sd">        The dtype of the output follows the unit potential's array dtype,</span>
 <span class="sd">        which is set by the abtem ``precision`` config key (float32 / float64).</span>
+<span class="sd">        ``mixing="phase_scramble"`` raises ``NotImplementedError``: the chunks</span>
+<span class="sd">        are potentials, and the mixed slices are transmission functions.</span>
 <span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_require_unmixed</span><span class="p">(</span><span class="s2">"generate_chunked_slices()"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generate_chunked_slices</span><span class="p">(</span><span class="n">first_slice</span><span class="p">,</span> <span class="n">last_slice</span><span class="p">,</span> <span class="n">chunk_size</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_generate_chunked_slices</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">first_slice</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">last_slice</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
+        <span class="n">chunk_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="p">):</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.chunks</span><span class="w"> </span><span class="kn">import</span> <span class="n">estimate_potential_chunk_size</span>
 
         <span class="n">first_slice</span><span class="p">,</span> <span class="n">last_slice</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_slice_range</span><span class="p">(</span><span class="n">first_slice</span><span class="p">,</span> <span class="n">last_slice</span><span class="p">)</span>
@@ -4559,7 +4937,6 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="p">)</span>
             <span class="n">chunk</span><span class="o">.</span><span class="n">_exit_planes</span> <span class="o">=</span> <span class="n">exit_planes</span>
             <span class="k">yield</span> <span class="n">chunk</span></div>
-</div>
 
 </pre></div>
 

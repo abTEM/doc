@@ -585,7 +585,6 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="n">EqualityMixin</span><span class="p">,</span>
     <span class="n">label_to_index</span><span class="p">,</span>
     <span class="n">safe_ceiling_int</span><span class="p">,</span>
-    <span class="n">safe_equality</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="c1"># How far outside the cell along z [Å] an atom given to a non-periodic potential</span>
@@ -635,22 +634,36 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="n">tolerance</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.2</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Find slice thicknesses commensurate with the crystal planes, closest to a target</span>
-<span class="sd">    thickness.</span>
+<span class="sd">    Find slice thicknesses commensurate with the crystal planes, no thicker than a</span>
+<span class="sd">    target thickness.</span>
 
-<span class="sd">    Unique z-positions (within `tolerance`) define candidate slice boundaries between 0</span>
-<span class="sd">    and the cell height.  Adjacent plane-level slices are merged so that each resulting</span>
-<span class="sd">    slice thickness is as close as possible to `target_thickness` while keeping</span>
-<span class="sd">    boundaries aligned with atomic planes.  A gap between planes that is at least</span>
-<span class="sd">    1.5 times the target thickness (e.g. cubic fcc, with planes 0.5 a apart) is split</span>
-<span class="sd">    into equal slices, which leaves the boundaries aligned with the planes too.</span>
+<span class="sd">    Atoms whose z-positions agree within `tolerance` form a plane. A plane lies</span>
+<span class="sd">    inside its slice, not on a slice limit (the cell faces are the exception: a plane</span>
+<span class="sd">    on a face is cut by it). A slice limit on an atom splits the atom between two</span>
+<span class="sd">    slices, which smears its potential along z when the projection is finite and, under</span>
+<span class="sd">    frozen phonons, hands a random part of each plane to either neighbour. Adjacent</span>
+<span class="sd">    slices are then merged as long as the merged slice stays within</span>
+<span class="sd">    `target_thickness`, and no slice is thicker than the target. Planes on a lattice</span>
+<span class="sd">    along z (as in a crystal) get equal slices, which also makes the free-space</span>
+<span class="sd">    propagator, cached on the thickness, be computed about three times and not once</span>
+<span class="sd">    per slice: the lattice step, divided into the fewest equal parts that fit the</span>
+<span class="sd">    target when it is wider, is the base step, a slice is as many whole base steps as</span>
+<span class="sd">    fit the target, and the limits lie half a base step off the lattice. Only the</span>
+<span class="sd">    two slices at the cell faces differ. Other planes get the part of the cell closest</span>
+<span class="sd">    to them, with limits midway between planes; where they are further apart than the</span>
+<span class="sd">    target, each plane gets a slice centered on it and the empty gaps are split into</span>
+<span class="sd">    the fewest equal slices that fit.</span>
+
+<span class="sd">    Translation-equivalent atoms sit identically in their slices, which is what</span>
+<span class="sd">    makes the slicing commensurate, except at the cell faces, which cut a plane that</span>
+<span class="sd">    sits on them.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    atoms : Atoms</span>
 <span class="sd">        The atoms to be sliced. Must have an orthogonal cell.</span>
 <span class="sd">    target_thickness : float</span>
-<span class="sd">        Target slice thickness [Å].</span>
+<span class="sd">        Largest slice thickness [Å].</span>
 <span class="sd">    tolerance : float</span>
 <span class="sd">        Tolerance for identifying distinct crystal planes [Å].</span>
 
@@ -662,56 +675,145 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="n">cell_z</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">atoms</span><span class="o">.</span><span class="n">cell</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span>
     <span class="n">z</span> <span class="o">=</span> <span class="n">atoms</span><span class="o">.</span><span class="n">positions</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">%</span> <span class="n">cell_z</span>
 
-    <span class="c1"># Snap values at z ≈ cell_z back to 0 before deduplicating, so planes near</span>
-    <span class="c1"># the periodic boundary merge with planes near 0 instead of being treated</span>
-    <span class="c1"># as distinct. Identify unique planes by sorted-neighbor distance (as in</span>
+    <span class="c1"># Wrap values within tolerance below cell_z to just below 0 before</span>
+    <span class="c1"># deduplicating, so planes near the periodic boundary merge with planes near 0</span>
+    <span class="c1"># instead of being treated as distinct (and never land exactly on a limit).</span>
+    <span class="c1"># Identify planes by sorted-neighbor distance (as in</span>
     <span class="c1"># commensurate_gpts) rather than rounding to a fixed tolerance-wide grid</span>
     <span class="c1"># anchored at 0: fixed-grid rounding can split two atoms much closer</span>
     <span class="c1"># together than `tolerance` into different bins when they straddle a bin</span>
     <span class="c1"># edge, or merge genuinely distinct planes that land in the same bin.</span>
-    <span class="n">z</span><span class="p">[</span><span class="n">z</span> <span class="o">&gt;</span> <span class="n">cell_z</span> <span class="o">-</span> <span class="n">tolerance</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">z</span><span class="p">[</span><span class="n">z</span> <span class="o">&gt;</span> <span class="n">cell_z</span> <span class="o">-</span> <span class="n">tolerance</span><span class="p">]</span> <span class="o">-=</span> <span class="n">cell_z</span>
     <span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
-    <span class="n">unique_mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([[</span><span class="kc">True</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">tolerance</span><span class="p">])[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">)]</span>
-    <span class="n">unique_z</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="n">unique_mask</span><span class="p">]</span>
-    <span class="n">unique_z</span> <span class="o">=</span> <span class="n">unique_z</span><span class="p">[(</span><span class="n">unique_z</span> <span class="o">&gt;</span> <span class="n">tolerance</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">unique_z</span> <span class="o">&lt;</span> <span class="n">cell_z</span> <span class="o">-</span> <span class="n">tolerance</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)]</span>
+    <span class="n">new_plane</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([[</span><span class="kc">True</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">tolerance</span><span class="p">])[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">)]</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">new_plane</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">planes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">z</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
 
-    <span class="n">boundaries</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(([</span><span class="mf">0.0</span><span class="p">],</span> <span class="n">unique_z</span><span class="p">,</span> <span class="p">[</span><span class="n">cell_z</span><span class="p">])))</span>
-    <span class="n">plane_thicknesses</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">boundaries</span><span class="p">)</span>
+    <span class="n">pieces</span> <span class="o">=</span> <span class="n">_lattice_pieces</span><span class="p">(</span><span class="n">planes</span><span class="p">,</span> <span class="n">cell_z</span><span class="p">,</span> <span class="n">target_thickness</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">pieces</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">pieces</span> <span class="o">=</span> <span class="n">_plane_pieces</span><span class="p">(</span><span class="n">planes</span><span class="p">,</span> <span class="n">cell_z</span><span class="p">,</span> <span class="n">target_thickness</span><span class="p">)</span>
 
-    <span class="c1"># A gap between planes that is much thicker than the target cannot be brought</span>
-    <span class="c1"># closer to it by merging, so divide it evenly; no atoms lie inside the gap, so</span>
-    <span class="c1"># the new boundaries are as commensurate as the plane boundaries.</span>
-    <span class="n">plane_thicknesses</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
-        <span class="p">[</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">t</span> <span class="o">/</span> <span class="n">n</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">plane_thicknesses</span>
-            <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">t</span> <span class="o">/</span> <span class="n">target_thickness</span><span class="p">)))]</span>
-        <span class="p">]</span>
-    <span class="p">)</span>
-
+    <span class="c1"># Merge neighbouring pieces while the merged slice fits the target. Greedy</span>
+    <span class="c1"># merging in order gives the fewest slices of any partition into contiguous</span>
+    <span class="c1"># slices no thicker than the target. The relative tolerance keeps pieces that</span>
+    <span class="c1"># tile the target exactly (up to rounding) in one slice.</span>
+    <span class="n">limit</span> <span class="o">=</span> <span class="n">target_thickness</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="mf">1e-9</span><span class="p">)</span>
     <span class="n">merged</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">acc</span> <span class="o">=</span> <span class="mf">0.0</span>
-    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">plane_thicknesses</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">acc</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">acc</span> <span class="o">+</span> <span class="n">t</span> <span class="o">&gt;</span> <span class="n">target_thickness</span> <span class="ow">and</span> <span class="n">acc</span> <span class="o">&gt;=</span> <span class="n">target_thickness</span> <span class="o">*</span> <span class="mf">0.5</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">pieces</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">acc</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">acc</span> <span class="o">+</span> <span class="n">t</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
             <span class="n">merged</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">acc</span><span class="p">)</span>
             <span class="n">acc</span> <span class="o">=</span> <span class="n">t</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">acc</span> <span class="o">+=</span> <span class="n">t</span>
     <span class="k">if</span> <span class="n">acc</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="c1"># z is periodic, so the last slice and the first slice are also</span>
-        <span class="c1"># adjacent through the wrap at cell_z ≡ 0. Without this, a trailing</span>
-        <span class="c1"># remainder that is real (spacing ≥ tolerance) but well below half</span>
-        <span class="c1"># the target thickness would end up as its own near-degenerate final</span>
-        <span class="c1"># slice, since nothing follows it to trigger the merge guard above.</span>
-        <span class="k">if</span> <span class="n">merged</span> <span class="ow">and</span> <span class="n">acc</span> <span class="o">&lt;</span> <span class="n">target_thickness</span> <span class="o">*</span> <span class="mf">0.5</span><span class="p">:</span>
-            <span class="n">merged</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="n">acc</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">merged</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">acc</span><span class="p">)</span>
+        <span class="n">merged</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">acc</span><span class="p">)</span>
 
-    <span class="n">result</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">merged</span><span class="p">)</span>
+    <span class="c1"># Equal slices must be bit-identical: the free-space propagator is cached on the</span>
+    <span class="c1"># slice thickness, and thicknesses that differ in the last bit recompute it.</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">t</span><span class="p">),</span> <span class="mi">12</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">merged</span><span class="p">)</span>
     <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">result</span><span class="p">),</span> <span class="n">cell_z</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">result</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_lattice_pieces</span><span class="p">(</span>
+    <span class="n">planes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cell_z</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">target_thickness</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Thicknesses of the pieces the cell is cut into when the planes lie on a lattice</span>
+<span class="sd">    along z, or None when they do not.</span>
+
+<span class="sd">    With a lattice step d between planes, the base step is s = d if d fits the target</span>
+<span class="sd">    and else d divided into the fewest equal parts that fit. Every slice is as many</span>
+<span class="sd">    whole base steps as fit the target, and the slice limits lie half a base step off</span>
+<span class="sd">    the lattice, so every limit is at least s / 2 from every plane and all slices but</span>
+<span class="sd">    the two at the cell faces have the same thickness, bit for bit.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">planes</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">n_periods</span> <span class="o">=</span> <span class="n">_plane_lattice_periods</span><span class="p">(</span><span class="n">planes</span><span class="p">,</span> <span class="n">cell_z</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">n_periods</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="n">cell_z</span> <span class="o">/</span> <span class="n">n_periods</span>
+
+    <span class="c1"># The planes must sit on the lattice, not just have lattice-like spacings.</span>
+    <span class="n">offsets</span> <span class="o">=</span> <span class="p">(</span><span class="n">planes</span> <span class="o">-</span> <span class="n">planes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="n">d</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">offsets</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">offsets</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mf">0.1</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="n">limit</span> <span class="o">=</span> <span class="n">target_thickness</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="mf">1e-9</span><span class="p">)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">d</span> <span class="o">&lt;=</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">safe_ceiling_int</span><span class="p">(</span><span class="n">d</span> <span class="o">/</span> <span class="n">target_thickness</span><span class="p">)</span>
+    <span class="n">s</span> <span class="o">=</span> <span class="n">d</span> <span class="o">/</span> <span class="n">q</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">limit</span> <span class="o">//</span> <span class="n">s</span><span class="p">))</span>
+    <span class="n">width</span> <span class="o">=</span> <span class="n">m</span> <span class="o">*</span> <span class="n">s</span>
+
+    <span class="c1"># First limit: half a base step off the lattice, within the first base step.</span>
+    <span class="n">first</span> <span class="o">=</span> <span class="p">(</span><span class="n">planes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">s</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span> <span class="o">%</span> <span class="n">s</span>
+    <span class="k">if</span> <span class="n">first</span> <span class="o">&lt;</span> <span class="mf">1e-9</span> <span class="ow">or</span> <span class="n">s</span> <span class="o">-</span> <span class="n">first</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">:</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">cell_z</span> <span class="o">-</span> <span class="n">first</span><span class="p">)</span> <span class="o">/</span> <span class="n">width</span> <span class="o">+</span> <span class="mf">1e-9</span><span class="p">)</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="n">cell_z</span> <span class="o">-</span> <span class="n">first</span> <span class="o">-</span> <span class="n">count</span> <span class="o">*</span> <span class="n">width</span>
+    <span class="k">if</span> <span class="n">rest</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">:</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+    <span class="n">pieces</span> <span class="o">=</span> <span class="p">[</span><span class="n">first</span><span class="p">]</span> <span class="k">if</span> <span class="n">first</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="n">pieces</span> <span class="o">+=</span> <span class="p">[</span><span class="n">width</span><span class="p">]</span> <span class="o">*</span> <span class="n">count</span>
+    <span class="k">if</span> <span class="n">rest</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">pieces</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rest</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">pieces</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_plane_pieces</span><span class="p">(</span>
+    <span class="n">planes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">cell_z</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">target_thickness</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Thicknesses of the pieces the cell [0, cell_z] is cut into around atomic planes.</span>
+
+<span class="sd">    The ends of the pieces are never on a plane (except at the cell faces), and no</span>
+<span class="sd">    piece is thicker than `target_thickness`.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">planes</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">safe_ceiling_int</span><span class="p">(</span><span class="n">cell_z</span> <span class="o">/</span> <span class="n">target_thickness</span><span class="p">))</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">cell_z</span> <span class="o">/</span> <span class="n">n</span><span class="p">]</span> <span class="o">*</span> <span class="n">n</span>
+
+    <span class="c1"># Gaps to the previous and next plane, with the cell periodic along z.</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">planes</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">roll</span><span class="p">(</span><span class="n">planes</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">before</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+=</span> <span class="n">cell_z</span>
+    <span class="n">after</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">roll</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="n">spans</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">g_before</span><span class="p">,</span> <span class="n">g_after</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">planes</span><span class="p">,</span> <span class="n">before</span><span class="p">,</span> <span class="n">after</span><span class="p">):</span>
+        <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">p</span> <span class="o">-</span> <span class="n">g_before</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">p</span> <span class="o">+</span> <span class="n">g_after</span> <span class="o">/</span> <span class="mi">2</span>
+        <span class="k">if</span> <span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span> <span class="o">&lt;=</span> <span class="n">target_thickness</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="mf">1e-9</span><span class="p">):</span>
+            <span class="n">spans</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">))</span>
+            <span class="k">continue</span>
+        <span class="c1"># Planes further apart than the target: a slice centered on the plane, with</span>
+        <span class="c1"># the empty rest of the segment on either side.</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">target_thickness</span><span class="p">,</span> <span class="n">g_before</span><span class="p">,</span> <span class="n">g_after</span><span class="p">)</span>
+        <span class="n">spans</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">lo</span><span class="p">,</span> <span class="n">p</span> <span class="o">-</span> <span class="n">w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="n">p</span> <span class="o">-</span> <span class="n">w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">p</span> <span class="o">+</span> <span class="n">w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="n">p</span> <span class="o">+</span> <span class="n">w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">hi</span><span class="p">)]</span>
+
+    <span class="c1"># Cut spans that cross a cell face (the cell is periodic along z).</span>
+    <span class="n">cut</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">hi</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">cut</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">lo</span> <span class="o">+</span> <span class="n">cell_z</span><span class="p">,</span> <span class="n">hi</span> <span class="o">+</span> <span class="n">cell_z</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="n">lo</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">cut</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">lo</span> <span class="o">+</span> <span class="n">cell_z</span><span class="p">,</span> <span class="n">cell_z</span><span class="p">),</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">hi</span><span class="p">)]</span>
+        <span class="k">elif</span> <span class="n">lo</span> <span class="o">&gt;=</span> <span class="n">cell_z</span><span class="p">:</span>
+            <span class="n">cut</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">lo</span> <span class="o">-</span> <span class="n">cell_z</span><span class="p">,</span> <span class="n">hi</span> <span class="o">-</span> <span class="n">cell_z</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="n">hi</span> <span class="o">&gt;</span> <span class="n">cell_z</span><span class="p">:</span>
+            <span class="n">cut</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">lo</span><span class="p">,</span> <span class="n">cell_z</span><span class="p">),</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">hi</span> <span class="o">-</span> <span class="n">cell_z</span><span class="p">)]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">cut</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">))</span>
+
+    <span class="n">pieces</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">cut</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span> <span class="o">&lt;=</span> <span class="mf">1e-12</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">safe_ceiling_int</span><span class="p">((</span><span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span> <span class="o">/</span> <span class="n">target_thickness</span><span class="p">))</span>
+        <span class="n">pieces</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span><span class="p">]</span> <span class="o">*</span> <span class="n">n</span>
+    <span class="k">return</span> <span class="n">pieces</span>
 
 
 <span class="c1"># How far above the target grid size the incommensurate fallback may look for a</span>
@@ -723,6 +825,15 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="c1"># period, which every candidate here satisfies. So the window stays tight;</span>
 <span class="c1"># chasing the best-aligned candidate without one costs up to 38 % extra pixels.</span>
 <span class="n">_FALLBACK_MAX_OVERSHOOT</span> <span class="o">=</span> <span class="mf">1.12</span>
+
+<span class="c1"># How many more grid points than the plain grid (the fewest that meet the target</span>
+<span class="c1"># sampling) a commensurate grid may have along an axis. A commensurate grid is a</span>
+<span class="c1"># whole multiple of the number of atom-plane periods along the axis, rounded up so</span>
+<span class="c1"># that it is never coarser than the target; when the periods are about as fine as</span>
+<span class="c1"># the target (dense projections of large, high-index cells) the next multiple can</span>
+<span class="c1"># be up to twice the plain grid. Commensurability buys little when the planes are</span>
+<span class="c1"># a pixel or two apart, so beyond this bound the plain grid is used instead.</span>
+<span class="n">_COMMENSURATE_MAX_OVERSHOOT</span> <span class="o">=</span> <span class="mf">1.15</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_plane_set_invariant_under</span><span class="p">(</span>
@@ -792,43 +903,72 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="k">return</span> <span class="mi">1</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_plane_lattice_periods</span><span class="p">(</span>
+    <span class="n">planes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">L</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">tolerance</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-3</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    The number of primitive periods along the periodic extent `L` if the sorted atom</span>
+<span class="sd">    planes lie on a lattice, else None.</span>
+
+<span class="sd">    The primitive spacing is the smallest spacing between neighbouring planes</span>
+<span class="sd">    (including the wrap-around one), and every spacing must be a whole multiple of</span>
+<span class="sd">    it. The period count is refined as the total number of primitive steps, which</span>
+<span class="sd">    averages out floating-point scatter in the individual spacings.</span>
+<span class="sd">    """</span>
+    <span class="n">spacings</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">planes</span><span class="p">),</span> <span class="p">[</span><span class="n">L</span> <span class="o">+</span> <span class="n">planes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">planes</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]])</span>
+    <span class="n">min_spacing</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">spacings</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">min_spacing</span> <span class="o">&lt;</span> <span class="n">tolerance</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">ratios</span> <span class="o">=</span> <span class="n">spacings</span> <span class="o">/</span> <span class="n">min_spacing</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">ratios</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">ratios</span> <span class="o">-</span> <span class="n">k</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.05</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">k</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">k</span><span class="p">))</span>
+
+
 <div class="viewcode-block" id="commensurate_gpts">
 <a class="viewcode-back" href="../../reference/api/apidocs/abtem/abtem.slicing.html#abtem.slicing.commensurate_gpts">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">commensurate_gpts</span><span class="p">(</span>
     <span class="n">extent</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
     <span class="n">positions</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
-    <span class="n">target_sampling</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
+    <span class="n">target_sampling</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
     <span class="n">tolerance</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-3</span><span class="p">,</span>
     <span class="n">round_to_fast_fft</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Find grid points such that the sampling grid is commensurate with the atom</span>
-<span class="sd">    positions in x and y, closest to a target sampling.</span>
+<span class="sd">    positions in x and y, no coarser than a target sampling.</span>
 
 <span class="sd">    For each axis the function identifies the unique atom planes and computes the</span>
 <span class="sd">    GCD of the spacings between them.  This gives the primitive lattice spacing</span>
-<span class="sd">    and therefore the required grid period p (= number of grid points per unit</span>
-<span class="sd">    cell of the primitive lattice).  The result is invariant under rigid</span>
-<span class="sd">    translations of the structure: a crystal that has been centered or otherwise</span>
-<span class="sd">    shifted within the cell always yields the same p as the unshifted version.</span>
+<span class="sd">    and therefore the required grid period p (= number of primitive periods along</span>
+<span class="sd">    the extent).  The result is invariant under rigid translations of the</span>
+<span class="sd">    structure: a crystal that has been centered or otherwise shifted within the</span>
+<span class="sd">    cell always yields the same p as the unshifted version.</span>
+
+<span class="sd">    The grid is the smallest multiple of p whose sampling is no coarser than</span>
+<span class="sd">    `target_sampling`, just as a plain grid has the fewest points that meet it.</span>
+<span class="sd">    When the grid has more than 15 % more points than the plain grid (the fewest that</span>
+<span class="sd">    meet the target, before any fast-FFT rounding) -- which happens only when the</span>
+<span class="sd">    primitive spacing is about as fine as the target -- the plain grid is used for</span>
+<span class="sd">    that axis instead. When only rounding the multiple of the period to a fast size</span>
+<span class="sd">    overshoots that bound, the commensurate grid at its slow size is used.</span>
 
 <span class="sd">    When `round_to_fast_fft` is enabled the number of grid points additionally</span>
 <span class="sd">    factorizes completely into the primes 2, 3, 5 and 7 whenever that is</span>
 <span class="sd">    compatible with commensurability, so FFTs run on fast radix kernels instead</span>
-<span class="sd">    of the slow, memory-hungry Bluestein fallback.  The multiple of p nearest</span>
-<span class="sd">    the target sampling is kept when it is already such a length, and otherwise</span>
-<span class="sd">    the next one up -- so enabling this never coarsens the grid.  If p itself</span>
-<span class="sd">    contains a prime factor larger than 7 no multiple of it can be fast, and</span>
-<span class="sd">    commensurability takes precedence.</span>
+<span class="sd">    of the slow, memory-hungry Bluestein fallback.  The multiplier of p is then</span>
+<span class="sd">    rounded up to the next fast length, so this never coarsens the grid.  If p</span>
+<span class="sd">    itself contains a prime factor larger than 7 no multiple of it can be fast,</span>
+<span class="sd">    and commensurability takes precedence.</span>
 
 <span class="sd">    Structures whose internal parameters are irrational (rutile, brookite) have</span>
 <span class="sd">    no commensurate grid at all.  For those, `round_to_fast_fft` additionally</span>
-<span class="sd">    selects among fast sizes within a few percent of the target the one whose</span>
-<span class="sd">    grid the atom planes come closest to sitting on, subject to keeping the</span>
+<span class="sd">    selects among fast sizes within a few percent above the plain grid the one</span>
+<span class="sd">    whose grid the atom planes come closest to sitting on, subject to keeping the</span>
 <span class="sd">    grid a multiple of the plane set's translational period -- without which</span>
 <span class="sd">    symmetry-equivalent atoms in different unit cells would discretise</span>
-<span class="sd">    differently.  This is the only case in which the returned grid is not the</span>
-<span class="sd">    one closest to `target_sampling`.</span>
+<span class="sd">    differently.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -836,18 +976,17 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">        Grid extent in x and y [Å].</span>
 <span class="sd">    positions : numpy.ndarray</span>
 <span class="sd">        Atom positions with shape (N, 3) or (N, 2).</span>
-<span class="sd">    target_sampling : float</span>
-<span class="sd">        Target grid sampling [Å].</span>
+<span class="sd">    target_sampling : float or tuple of float</span>
+<span class="sd">        Largest grid sampling in x and y [Å].</span>
 <span class="sd">    tolerance : float</span>
 <span class="sd">        Tolerance for identifying distinct atom planes [Å].</span>
 <span class="sd">    round_to_fast_fft : bool</span>
 <span class="sd">        If True (default), prefer grids that are also fast FFT sizes (all prime</span>
 <span class="sd">        factors in {2, 3, 5, 7}). The realized sampling is then never coarser</span>
 <span class="sd">        than commensurability alone would give, and at most a few percent</span>
-<span class="sd">        finer. Setting</span>
-<span class="sd">        this to False reproduces the plain commensurate grid exactly, including</span>
-<span class="sd">        for the incommensurate structures above, which then simply take the</span>
-<span class="sd">        target size.</span>
+<span class="sd">        finer. Setting this to False gives the plain commensurate grid,</span>
+<span class="sd">        including for the incommensurate structures above, which then simply</span>
+<span class="sd">        take the plain grid.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -856,16 +995,28 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.fft</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_fast_fft_size</span><span class="p">,</span> <span class="n">next_fast_fft_size</span>
 
+    <span class="n">target_sampling</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">target_sampling</span><span class="p">,</span> <span class="nb">float</span><span class="p">),</span> <span class="mi">2</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">plain_gpts</span><span class="p">(</span><span class="n">n_target</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="c1"># The grid with no commensurability: the fewest points meeting the target.</span>
+        <span class="k">return</span> <span class="n">next_fast_fft_size</span><span class="p">(</span><span class="n">n_target</span><span class="p">)</span> <span class="k">if</span> <span class="n">round_to_fast_fft</span> <span class="k">else</span> <span class="n">n_target</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">period_multiple</span><span class="p">(</span><span class="n">n_target</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">period</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># The smallest multiple of the period meeting the target, or None when it</span>
+        <span class="c1"># has too many points more than the plain grid to be worth it.</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="o">-</span><span class="n">n_target</span> <span class="o">//</span> <span class="n">period</span><span class="p">)</span> <span class="o">*</span> <span class="n">period</span>
+        <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;</span> <span class="n">n_target</span> <span class="o">*</span> <span class="n">_COMMENSURATE_MAX_OVERSHOOT</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">n</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">fallback_gpts</span><span class="p">(</span><span class="n">n_target</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">unique_x</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">L</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
         <span class="c1"># The GCD search found no commensurate period. With fast-FFT rounding</span>
-        <span class="c1"># off this is simply the target size (the base branch's behaviour).</span>
-        <span class="c1"># With it on, pick the fast size that (a) keeps gpts a multiple of the</span>
-        <span class="c1"># translational period count m of the plane set and (b) best aligns</span>
-        <span class="c1"># the planes with grid points: structures with an irrational internal</span>
-        <span class="c1"># parameter (e.g. rutile u = 0.306, brookite) have no exactly</span>
-        <span class="c1"># commensurate grid, but some fast sizes come much closer than others.</span>
-        <span class="c1"># Note this ties the period constraint in (a) to the rounding flag, so</span>
-        <span class="c1"># that `round_to_fast_fft=False` reproduces the base branch exactly.</span>
+        <span class="c1"># off this is simply the plain grid. With it on, pick the fast size that</span>
+        <span class="c1"># (a) keeps gpts a multiple of the translational period count m of the</span>
+        <span class="c1"># plane set and (b) best aligns the planes with grid points: structures</span>
+        <span class="c1"># with an irrational internal parameter (e.g. rutile u = 0.306,</span>
+        <span class="c1"># brookite) have no exactly commensurate grid, but some fast sizes come</span>
+        <span class="c1"># much closer than others.</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">round_to_fast_fft</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">n_target</span>
         <span class="k">if</span> <span class="n">unique_x</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">L</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">unique_x</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
@@ -875,7 +1026,8 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="k">if</span> <span class="ow">not</span> <span class="n">is_fast_fft_size</span><span class="p">(</span><span class="n">m</span><span class="p">):</span>
             <span class="c1"># No multiple of m can be a fast FFT size; translational</span>
             <span class="c1"># commensurability takes precedence, as in the main path.</span>
-            <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">n_target</span> <span class="o">/</span> <span class="n">m</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">m</span>
+            <span class="n">n</span> <span class="o">=</span> <span class="n">period_multiple</span><span class="p">(</span><span class="n">n_target</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">plain_gpts</span><span class="p">(</span><span class="n">n_target</span><span class="p">)</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">n</span>
 
         <span class="n">best</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">multiplier</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="o">-</span><span class="n">n_target</span> <span class="o">//</span> <span class="n">m</span><span class="p">)</span>
@@ -922,13 +1074,14 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="c1"># its own -- exactly what the branch above does when m itself is</span>
             <span class="c1"># not a fast size. Without this the window is not a bound at all</span>
             <span class="c1"># (m = 64 against a target of 72 lands on 128, +78 %).</span>
-            <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">n_target</span> <span class="o">/</span> <span class="n">m</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">m</span>
+            <span class="n">n</span> <span class="o">=</span> <span class="n">period_multiple</span><span class="p">(</span><span class="n">n_target</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">plain_gpts</span><span class="p">(</span><span class="n">n_target</span><span class="p">)</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">n</span>
         <span class="k">return</span> <span class="n">best</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
     <span class="n">gpts</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
         <span class="n">L</span> <span class="o">=</span> <span class="n">extent</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
-        <span class="n">n_target</span> <span class="o">=</span> <span class="n">safe_ceiling_int</span><span class="p">(</span><span class="n">L</span> <span class="o">/</span> <span class="n">target_sampling</span><span class="p">)</span>
+        <span class="n">n_target</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">safe_ceiling_int</span><span class="p">(</span><span class="n">L</span> <span class="o">/</span> <span class="n">target_sampling</span><span class="p">[</span><span class="n">i</span><span class="p">]),</span> <span class="mi">1</span><span class="p">)</span>
 
         <span class="n">x</span> <span class="o">=</span> <span class="n">positions</span><span class="p">[:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">%</span> <span class="n">L</span>
         <span class="c1"># Snap values at x ≈ L back to 0: floating-point modulo can leave atoms</span>
@@ -946,49 +1099,37 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="n">gpts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">fallback_gpts</span><span class="p">(</span><span class="n">n_target</span><span class="p">,</span> <span class="n">unique_x</span><span class="p">,</span> <span class="n">L</span><span class="p">))</span>
             <span class="k">continue</span>
 
-        <span class="c1"># Spacings between consecutive unique planes, including the wrap-around gap</span>
-        <span class="n">spacings</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">unique_x</span><span class="p">),</span> <span class="p">[</span><span class="n">L</span> <span class="o">+</span> <span class="n">unique_x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">unique_x</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]])</span>
-
-        <span class="n">min_spacing</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">spacings</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">min_spacing</span> <span class="o">&lt;</span> <span class="n">tolerance</span><span class="p">:</span>
+        <span class="n">n_periods</span> <span class="o">=</span> <span class="n">_plane_lattice_periods</span><span class="p">(</span><span class="n">unique_x</span><span class="p">,</span> <span class="n">L</span><span class="p">,</span> <span class="n">tolerance</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">n_periods</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># No clear commensurability: take the incommensurate fallback</span>
             <span class="n">gpts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">fallback_gpts</span><span class="p">(</span><span class="n">n_target</span><span class="p">,</span> <span class="n">unique_x</span><span class="p">,</span> <span class="n">L</span><span class="p">))</span>
             <span class="k">continue</span>
 
-        <span class="c1"># Check that every spacing is approximately an integer multiple of the</span>
-        <span class="c1"># minimum spacing (i.e. the minimum is the primitive spacing).</span>
-        <span class="n">ratios</span> <span class="o">=</span> <span class="n">spacings</span> <span class="o">/</span> <span class="n">min_spacing</span>
-        <span class="n">k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">ratios</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">ratios</span> <span class="o">-</span> <span class="n">k</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.05</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">k</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">):</span>
-            <span class="c1"># No clear commensurability — take the incommensurate fallback</span>
-            <span class="n">gpts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">fallback_gpts</span><span class="p">(</span><span class="n">n_target</span><span class="p">,</span> <span class="n">unique_x</span><span class="p">,</span> <span class="n">L</span><span class="p">))</span>
+        <span class="c1"># The coarsest commensurate grid meeting the target, i.e. the grid chosen</span>
+        <span class="c1"># when fast-FFT rounding is off.</span>
+        <span class="n">commensurate</span> <span class="o">=</span> <span class="n">period_multiple</span><span class="p">(</span><span class="n">n_target</span><span class="p">,</span> <span class="n">n_periods</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">commensurate</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">gpts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">plain_gpts</span><span class="p">(</span><span class="n">n_target</span><span class="p">))</span>
             <span class="k">continue</span>
 
-        <span class="c1"># Primitive spacing refined as L / (total number of primitive periods).</span>
-        <span class="c1"># Using L / sum(k) is more accurate than min_spacing alone because it</span>
-        <span class="c1"># averages out any floating-point scatter in the individual spacings.</span>
-        <span class="n">n_periods</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">k</span><span class="p">))</span>
-        <span class="c1"># The commensurate grid nearest the target, i.e. the grid chosen when</span>
-        <span class="c1"># fast-FFT rounding is off.</span>
-        <span class="n">nearest</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">n_target</span> <span class="o">/</span> <span class="n">n_periods</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
-
+        <span class="n">multiplier</span> <span class="o">=</span> <span class="n">commensurate</span> <span class="o">//</span> <span class="n">n_periods</span>
         <span class="k">if</span> <span class="n">round_to_fast_fft</span> <span class="ow">and</span> <span class="n">is_fast_fft_size</span><span class="p">(</span><span class="n">n_periods</span><span class="p">):</span>
             <span class="c1"># A multiple q * n_periods is a fast FFT size exactly when both</span>
             <span class="c1"># factors are, so only the multiplier has to be moved -- and only</span>
-            <span class="c1"># when the nearest commensurate grid is not already fast. Enlarging</span>
-            <span class="c1"># an already-fast grid buys nothing: both are exactly commensurate,</span>
-            <span class="c1"># so the extra pixels improve no measurable quantity. When n_periods</span>
-            <span class="c1"># itself has a prime factor larger than 7 no multiple can be fast</span>
-            <span class="c1"># and commensurability takes precedence (handled below).</span>
-            <span class="c1"># Rounding the multiplier up rather than to the nearer fast value</span>
-            <span class="c1"># keeps the grid from ever coming out coarser than it would with</span>
-            <span class="c1"># rounding off, so enabling this can only refine the sampling.</span>
-            <span class="n">multiplier</span> <span class="o">=</span> <span class="n">nearest</span> <span class="k">if</span> <span class="n">is_fast_fft_size</span><span class="p">(</span><span class="n">nearest</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span>
-                <span class="n">next_fast_fft_size</span><span class="p">(</span><span class="n">nearest</span><span class="p">)</span>
-            <span class="p">)</span>
-            <span class="n">n_multiple</span> <span class="o">=</span> <span class="n">multiplier</span> <span class="o">*</span> <span class="n">n_periods</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">n_multiple</span> <span class="o">=</span> <span class="n">nearest</span> <span class="o">*</span> <span class="n">n_periods</span>
-        <span class="n">gpts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">n_multiple</span><span class="p">)</span>
+            <span class="c1"># when it is not already fast. Enlarging an already-fast grid buys</span>
+            <span class="c1"># nothing: both are exactly commensurate, so the extra pixels</span>
+            <span class="c1"># improve no measurable quantity. When n_periods itself has a prime</span>
+            <span class="c1"># factor larger than 7 no multiple can be fast and commensurability</span>
+            <span class="c1"># takes precedence. The multiplier is rounded up, so the grid never</span>
+            <span class="c1"># comes out coarser than it would with rounding off.</span>
+            <span class="n">multiplier</span> <span class="o">=</span> <span class="n">next_fast_fft_size</span><span class="p">(</span><span class="n">multiplier</span><span class="p">)</span>
+        <span class="c1"># The bound is on the grid that results, after any rounding to a fast size.</span>
+        <span class="c1"># When only the rounding overshoots it, the commensurate grid at a slow FFT</span>
+        <span class="c1"># size is kept: commensurability takes precedence, as when the period itself</span>
+        <span class="c1"># has a prime factor larger than 7.</span>
+        <span class="k">if</span> <span class="n">multiplier</span> <span class="o">*</span> <span class="n">n_periods</span> <span class="o">&gt;</span> <span class="n">n_target</span> <span class="o">*</span> <span class="n">_COMMENSURATE_MAX_OVERSHOOT</span><span class="p">:</span>
+            <span class="n">multiplier</span> <span class="o">=</span> <span class="n">commensurate</span> <span class="o">//</span> <span class="n">n_periods</span>
+        <span class="n">gpts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">multiplier</span> <span class="o">*</span> <span class="n">n_periods</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">gpts</span><span class="p">)</span></div>
 
@@ -1361,31 +1502,6 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="bp">self</span><span class="o">.</span><span class="n">_slice_index</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">indices</span> <span class="k">for</span> <span class="n">indices</span> <span class="ow">in</span> <span class="n">label_to_index</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">max_label</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
         <span class="p">]</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__eq__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-        <span class="c1"># _slice_index is a list of integer arrays, one per slice. list.__eq__</span>
-        <span class="c1"># compares elementwise and reduces the per-element `==` (itself an</span>
-        <span class="c1"># array) to a bool, which numpy refuses for anything but a length-1</span>
-        <span class="c1"># array -- generic EqualityMixin.__eq__ (safe_equality) catches that</span>
-        <span class="c1"># ValueError and reports "unequal", so this class never compared equal</span>
-        <span class="c1"># to anything, including an identical twin. Compare it directly with</span>
-        <span class="c1"># np.array_equal and let safe_equality handle every other attribute</span>
-        <span class="c1"># exactly as it would without this override.</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">SliceIndexedAtoms</span><span class="p">):</span>
-            <span class="k">return</span> <span class="kc">False</span>
-
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_slice_index</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">_slice_index</span><span class="p">):</span>
-            <span class="k">return</span> <span class="kc">False</span>
-
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
-            <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_slice_index</span><span class="p">,</span> <span class="n">other</span><span class="o">.</span><span class="n">_slice_index</span><span class="p">)</span>
-        <span class="p">):</span>
-            <span class="k">return</span> <span class="kc">False</span>
-
-        <span class="k">return</span> <span class="n">safe_equality</span><span class="p">(</span>
-            <span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">,</span> <span class="n">exclude</span><span class="o">=</span><span class="p">(</span><span class="s2">"_slice_index"</span><span class="p">,)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eq_exclude</span>
-        <span class="p">)</span>
 
 <div class="viewcode-block" id="SliceIndexedAtoms.get_atoms_in_slices">
 <a class="viewcode-back" href="../../reference/api/apidocs/abtem/abtem.slicing.html#abtem.slicing.SliceIndexedAtoms.get_atoms_in_slices">[docs]</a>

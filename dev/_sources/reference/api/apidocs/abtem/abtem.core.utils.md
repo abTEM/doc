@@ -129,6 +129,11 @@
     :parser: rst
     :summary:
     ```
+* - {py:obj}`values_equal <abtem.core.utils.values_equal>`
+  - ```{autodoc2-docstring} abtem.core.utils.values_equal
+    :parser: rst
+    :summary:
+    ```
 ````
 
 ### Data
@@ -350,6 +355,14 @@ Bases: {py:obj}`TypeError`
 :canonical: abtem.core.utils.tuple_range
 
 ```{autodoc2-docstring} abtem.core.utils.tuple_range
+:parser: rst
+```
+````
+
+````{py:function} values_equal(...) -> typing.Optional[bool]
+:canonical: abtem.core.utils.values_equal
+
+```{autodoc2-docstring} abtem.core.utils.values_equal
 :parser: rst
 ```
 ````

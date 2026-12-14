@@ -586,7 +586,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.chunks</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_chunks</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">_wrap_with_array</span><span class="p">,</span> <span class="n">unpack_blockwise_args</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.fft</span><span class="w"> </span><span class="kn">import</span> <span class="n">fft_shift_kernel</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.grid</span><span class="w"> </span><span class="kn">import</span> <span class="n">Grid</span><span class="p">,</span> <span class="n">HasGrid2DMixin</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.grid</span><span class="w"> </span><span class="kn">import</span> <span class="n">Grid</span><span class="p">,</span> <span class="n">HasGrid2DMixin</span><span class="p">,</span> <span class="n">validate_gpts</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.core.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_dtype</span><span class="p">,</span> <span class="n">itemset</span><span class="p">,</span> <span class="n">safe_ceiling_int</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.potentials.iam</span><span class="w"> </span><span class="kn">import</span> <span class="n">BasePotential</span><span class="p">,</span> <span class="n">validate_potential</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.transfer</span><span class="w"> </span><span class="kn">import</span> <span class="n">_raise_if_parallel_beam</span><span class="p">,</span> <span class="n">nyquist_sampling</span>
@@ -599,6 +599,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 <span class="n">ScanWithSampling</span> <span class="o">=</span> <span class="n">Union</span><span class="p">[</span><span class="s2">"LineScan"</span><span class="p">,</span> <span class="s2">"GridScan"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_scan_gpts</span><span class="p">(</span><span class="n">gpts</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise a ``ValueError`` for a number of scan positions below 1."""</span>
+    <span class="k">if</span> <span class="n">gpts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">validate_gpts</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">gpts</span><span class="p">))</span>
 
 
 <div class="viewcode-block" id="validate_scan">
@@ -1073,6 +1079,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">fractional</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">potential</span><span class="p">:</span> <span class="n">BasePotential</span> <span class="o">|</span> <span class="n">Atoms</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
+        <span class="n">_validate_scan_gpts</span><span class="p">(</span><span class="n">gpts</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_gpts</span> <span class="o">=</span> <span class="n">gpts</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sampling</span> <span class="o">=</span> <span class="n">sampling</span>
 
@@ -1272,6 +1279,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     <span class="nd">@gpts</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">gpts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gpts</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="n">_validate_scan_gpts</span><span class="p">(</span><span class="n">gpts</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_gpts</span> <span class="o">=</span> <span class="n">gpts</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_adjust_sampling</span><span class="p">()</span>
 
@@ -1550,6 +1558,8 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
 
+        <span class="n">_validate_scan_gpts</span><span class="p">(</span><span class="n">gpts</span><span class="p">)</span>
+
         <span class="bp">self</span><span class="o">.</span><span class="n">_start</span> <span class="o">=</span> <span class="n">validate_coordinate</span><span class="p">(</span>
             <span class="n">coordinate</span><span class="o">=</span><span class="n">start</span><span class="p">,</span> <span class="n">potential</span><span class="o">=</span><span class="n">potential</span><span class="p">,</span> <span class="n">fractional</span><span class="o">=</span><span class="n">fractional</span>
         <span class="p">)</span>
@@ -1601,6 +1611,11 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">        not included."""</span>
         <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">endpoint</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">endpoint</span>
+
+    <span class="nd">@HasGrid2DMixin</span><span class="o">.</span><span class="n">gpts</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">gpts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gpts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]):</span>
+        <span class="n">_validate_scan_gpts</span><span class="p">(</span><span class="n">gpts</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">gpts</span> <span class="o">=</span> <span class="n">gpts</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">shape</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>

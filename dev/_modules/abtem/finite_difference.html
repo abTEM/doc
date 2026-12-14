@@ -569,6 +569,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -814,6 +815,32 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="s2">}</span>
 <span class="s2">"""</span>
 
+<span class="c1"># The CPU stencil is a numba parallel=True kernel, and dask's threaded scheduler</span>
+<span class="c1"># calls it from several threads at once. Numba's workqueue threading layer, the</span>
+<span class="c1"># only one on many macOS installations (neither TBB nor OpenMP), aborts the whole</span>
+<span class="c1"># process on concurrent launches, so with that layer the launches take turns. The</span>
+<span class="c1"># other layers are threadsafe and keep their concurrent launches, which the</span>
+<span class="c1"># parallelism of a run capped to one thread per kernel relies on.</span>
+<span class="n">_CPU_STENCIL_LAUNCH_LOCK</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+<span class="n">_cpu_stencil_needs_lock</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># unknown until a launch chose a layer</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_launch_cpu_stencil</span><span class="p">(</span><span class="n">kernel</span><span class="p">,</span> <span class="n">a</span><span class="p">):</span>
+    <span class="k">global</span> <span class="n">_cpu_stencil_needs_lock</span>
+    <span class="k">if</span> <span class="n">_cpu_stencil_needs_lock</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">kernel</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">_CPU_STENCIL_LAUNCH_LOCK</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">kernel</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_cpu_stencil_needs_lock</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">numba</span><span class="w"> </span><span class="kn">import</span> <span class="n">threading_layer</span>  <span class="c1"># type: ignore</span>
+
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">_cpu_stencil_needs_lock</span> <span class="o">=</span> <span class="n">threading_layer</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"workqueue"</span>
+            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>  <span class="c1"># no layer chosen yet: keep the lock</span>
+                <span class="k">pass</span>
+    <span class="k">return</span> <span class="n">result</span>
+
+
 <span class="n">_laplace_stencil_c64</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="n">_laplace_stencil_c128</span> <span class="o">=</span> <span class="kc">None</span>
 
@@ -886,6 +913,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="n">out</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
 
         <span class="n">M</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">W</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">shape</span>
+        <span class="k">if</span> <span class="n">M</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># a launch with a grid of depth 0 is not valid</span>
+            <span class="k">return</span> <span class="n">out</span>
 
         <span class="n">_init_laplace_stencil_kernels</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">xp</span><span class="o">.</span><span class="n">complex128</span><span class="p">:</span>
@@ -974,7 +1004,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         <span class="c1"># Apply stencil</span>
         <span class="k">if</span> <span class="n">device</span> <span class="o">==</span> <span class="s2">"cpu"</span><span class="p">:</span>
-            <span class="n">result</span> <span class="o">=</span> <span class="n">_laplace_stencil_cpu_batch</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">_launch_cpu_stencil</span><span class="p">(</span><span class="n">_laplace_stencil_cpu_batch</span><span class="p">,</span> <span class="n">a</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">device</span> <span class="o">==</span> <span class="s2">"gpu"</span><span class="p">:</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">_laplace_stencil_gpu</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">device</span> <span class="o">==</span> <span class="s2">"mps"</span><span class="p">:</span>

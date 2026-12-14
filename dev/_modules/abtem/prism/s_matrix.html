@@ -572,6 +572,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numbers</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">operator</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">abstractmethod</span>
@@ -650,6 +651,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.multislice</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">allocate_measurement</span><span class="p">,</span>
     <span class="n">allocate_multislice_measurements</span><span class="p">,</span>
+    <span class="n">_require_no_phase_scramble_mixing</span><span class="p">,</span>
     <span class="n">multislice_and_detect</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abtem.potentials.iam</span><span class="w"> </span><span class="kn">import</span> <span class="n">BasePotential</span><span class="p">,</span> <span class="n">validate_potential</span>
@@ -4930,6 +4932,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Provide a potential or provide 'extent' and 'gpts'."</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">potential</span> <span class="o">=</span> <span class="n">validate_potential</span><span class="p">(</span><span class="n">potential</span><span class="p">)</span>
+            <span class="c1"># the per-wave rescaling of the mixed slices would break the</span>
+            <span class="c1"># coherence between the plane waves of the scattering matrix</span>
+            <span class="n">_require_no_phase_scramble_mixing</span><span class="p">(</span><span class="n">potential</span><span class="p">,</span> <span class="s2">"the scattering matrix"</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">potential</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_grid</span> <span class="o">=</span> <span class="n">_grid_of_potential</span><span class="p">(</span><span class="n">potential</span><span class="p">)</span>
 
@@ -5032,7 +5037,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">tilt</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">"""The small-angle tilt of applied to the Fresnel propagator [mrad]."""</span>
+<span class="w">        </span><span class="sd">"""The small-angle tilt of applied to the free-space propagator [mrad]."""</span>
         <span class="k">return</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span>
 
 <div class="viewcode-block" id="SMatrix.round_gpts_to_interpolation">
@@ -5200,6 +5205,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     <span class="nd">@potential</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">potential</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">potential</span><span class="p">:</span> <span class="n">BasePotential</span><span class="p">):</span>
+        <span class="n">_require_no_phase_scramble_mixing</span><span class="p">(</span><span class="n">potential</span><span class="p">,</span> <span class="s2">"the scattering matrix"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_potential</span> <span class="o">=</span> <span class="n">potential</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_grid</span> <span class="o">=</span> <span class="n">_grid_of_potential</span><span class="p">(</span><span class="n">potential</span><span class="p">)</span>
 
@@ -5326,8 +5332,10 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="c1"># each plane wave is propagated to every exit plane, hence an automatic</span>
         <span class="c1"># batch holds the waves of all exit planes within the chunk size</span>
         <span class="n">exit_planes_shape</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_planes_shape_and_metadata</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_batch</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="n">max_batch</span> <span class="o">=</span> <span class="n">max_batch</span> <span class="o">*</span> <span class="n">reduce</span><span class="p">(</span><span class="n">operator</span><span class="o">.</span><span class="n">mul</span><span class="p">,</span> <span class="n">exit_planes_shape</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_batch</span><span class="p">,</span> <span class="n">numbers</span><span class="o">.</span><span class="n">Integral</span><span class="p">):</span>
+            <span class="n">max_batch</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_batch</span><span class="p">)</span> <span class="o">*</span> <span class="n">reduce</span><span class="p">(</span>
+                <span class="n">operator</span><span class="o">.</span><span class="n">mul</span><span class="p">,</span> <span class="n">exit_planes_shape</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span>
+            <span class="p">)</span>
 
         <span class="n">chunks</span> <span class="o">=</span> <span class="n">validate_chunks</span><span class="p">(</span>
             <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">),)</span> <span class="o">+</span> <span class="n">exit_planes_shape</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gpts</span><span class="p">,</span>
@@ -5844,40 +5852,44 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="c1"># to ~1e-3 relative, well above the smallest supported tolerance. The</span>
         <span class="c1"># eigenvalues near the round-off floor (the coarse expansion is rank</span>
         <span class="c1"># deficient) are dropped.</span>
-        <span class="c1"># Metal has no double precision at all, so this one accumulation cannot</span>
-        <span class="c1"># run on the device. It streams to the host instead of dropping to</span>
-        <span class="c1"># single precision, which would cost exactly the spectral resolution the</span>
+        <span class="c1"># Metal has no double precision at all, so this double-precision linear</span>
+        <span class="c1"># algebra (here and in choosing the retained subspace below) runs on</span>
+        <span class="c1"># the host there. It streams to the host instead of dropping to single</span>
+        <span class="c1"># precision, which would cost exactly the spectral resolution the</span>
         <span class="c1"># paragraph above explains this step exists to keep. The Gram matrix is</span>
         <span class="c1"># (n_beams, n_beams) and the transfer is one pass over a matrix the</span>
         <span class="c1"># build has already streamed several times.</span>
-        <span class="n">gram_xp</span> <span class="o">=</span> <span class="n">np</span> <span class="k">if</span> <span class="n">device_name_from_array_module</span><span class="p">(</span><span class="n">xp</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"mps"</span> <span class="k">else</span> <span class="n">xp</span>
+        <span class="n">double_xp</span> <span class="o">=</span> <span class="n">np</span> <span class="k">if</span> <span class="n">device_name_from_array_module</span><span class="p">(</span><span class="n">xp</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"mps"</span> <span class="k">else</span> <span class="n">xp</span>
 
-        <span class="n">gram</span> <span class="o">=</span> <span class="n">gram_xp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">matrix</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">matrix</span><span class="p">)),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex128</span><span class="p">)</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">to_double</span><span class="p">(</span><span class="n">array</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">double_xp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">xp</span><span class="p">:</span>
+                <span class="n">array</span> <span class="o">=</span> <span class="n">asnumpy</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">array</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">complex128</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">descending_eigh</span><span class="p">(</span><span class="n">hermitian</span><span class="p">):</span>
+            <span class="n">values</span><span class="p">,</span> <span class="n">vectors</span> <span class="o">=</span> <span class="n">double_xp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigh</span><span class="p">(</span><span class="n">hermitian</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">double_xp</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">values</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">vectors</span><span class="p">[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="n">gram</span> <span class="o">=</span> <span class="n">double_xp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">matrix</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">matrix</span><span class="p">)),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex128</span><span class="p">)</span>
         <span class="n">pixel_batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expansion_batch_size</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">matrix</span><span class="p">))</span>
         <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">matrix</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">pixel_batch</span><span class="p">):</span>
-            <span class="n">chunk</span> <span class="o">=</span> <span class="n">matrix</span><span class="p">[:,</span> <span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="n">pixel_batch</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">gram_xp</span> <span class="ow">is</span> <span class="n">np</span><span class="p">:</span>
-                <span class="n">chunk</span> <span class="o">=</span> <span class="n">asnumpy</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-            <span class="n">chunk</span> <span class="o">=</span> <span class="n">chunk</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">complex128</span><span class="p">)</span>
+            <span class="n">chunk</span> <span class="o">=</span> <span class="n">to_double</span><span class="p">(</span><span class="n">matrix</span><span class="p">[:,</span> <span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="n">pixel_batch</span><span class="p">])</span>
             <span class="n">gram</span> <span class="o">+=</span> <span class="n">chunk</span> <span class="o">@</span> <span class="n">chunk</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span>
 
-        <span class="n">eigenvalues</span><span class="p">,</span> <span class="n">eigenvectors</span> <span class="o">=</span> <span class="n">gram_xp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigh</span><span class="p">(</span><span class="n">gram</span><span class="p">)</span>
-        <span class="n">eigenvalues</span> <span class="o">=</span> <span class="n">gram_xp</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="n">eigenvectors</span> <span class="o">=</span> <span class="n">eigenvectors</span><span class="p">[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">eigenvalues</span><span class="p">,</span> <span class="n">eigenvectors</span> <span class="o">=</span> <span class="n">descending_eigh</span><span class="p">(</span><span class="n">gram</span><span class="p">)</span>
 
         <span class="c1"># a round-off floor only: the tolerance must not truncate here, or the</span>
         <span class="c1"># row space of the built beams is already incomplete before the</span>
         <span class="c1"># interpolation and the plane-wave branch stops being exact</span>
         <span class="n">keep</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">((</span><span class="n">eigenvalues</span> <span class="o">&gt;</span> <span class="n">eigenvalues</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="mf">1e-14</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()))</span>
-        <span class="n">singular_values</span> <span class="o">=</span> <span class="n">gram_xp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">[:</span><span class="n">keep</span><span class="p">])</span>
+        <span class="n">singular_values</span> <span class="o">=</span> <span class="n">double_xp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">[:</span><span class="n">keep</span><span class="p">])</span>
 
         <span class="c1"># L = V diag(s) and Q = diag(1 / s) V^H T, with T = L Q exact on the</span>
-        <span class="c1"># retained subspace</span>
-        <span class="n">beam_factor</span> <span class="o">=</span> <span class="p">(</span><span class="n">eigenvectors</span><span class="p">[:,</span> <span class="p">:</span><span class="n">keep</span><span class="p">]</span> <span class="o">*</span> <span class="n">singular_values</span><span class="p">[</span><span class="kc">None</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">gram_xp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">xp</span><span class="p">:</span>
-            <span class="c1"># back to the device now that the double-precision part is done</span>
-            <span class="n">beam_factor</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">beam_factor</span><span class="p">)</span>
+        <span class="c1"># retained subspace; back to the device now that the double-precision</span>
+        <span class="c1"># part is done</span>
+        <span class="n">beam_factor</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">eigenvectors</span><span class="p">[:,</span> <span class="p">:</span><span class="n">keep</span><span class="p">]</span> <span class="o">*</span> <span class="n">singular_values</span><span class="p">[</span><span class="kc">None</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="p">)</span>
 
         <span class="n">dense_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dense_indices</span><span class="p">()</span>
 
@@ -5897,13 +5909,27 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="c1"># branch exact at any tolerance — the blended reduction is bounded by</span>
         <span class="c1"># PRISM on every band it covers — while the tolerance still controls the</span>
         <span class="c1"># cost of the interpolated part.</span>
-        <span class="n">moment</span> <span class="o">=</span> <span class="n">projected</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">projected</span>
+        <span class="c1">#</span>
+        <span class="c1"># The eigendecompositions below are of normal matrices, which square</span>
+        <span class="c1"># the condition number, so like the Gram matrix above they are formed</span>
+        <span class="c1"># and solved in double precision independently of</span>
+        <span class="c1"># ``config['precision']``. In single precision the square roots of</span>
+        <span class="c1"># their eigenvalues would be resolved only to ~sqrt(1e-7) = 3e-4 of the</span>
+        <span class="c1"># largest, coarser than the 1e-6 floor of the lattice basis, and the</span>
+        <span class="c1"># weakest built-beam directions (a few 1e-4 of the largest) would mix</span>
+        <span class="c1"># with the round-off null space. The eigendecompositions are only</span>
+        <span class="c1"># (rank, rank). In single precision, the double-precision copy of</span>
+        <span class="c1"># `projected` and the product forming `moment` typically cost about 1%</span>
+        <span class="c1"># of the Gram accumulation above; the ratio is roughly n_dense /</span>
+        <span class="c1"># n_pixels, so it grows at large semiangles on coarse grids (an</span>
+        <span class="c1"># estimated 4.5% at 50 mrad, 0.1 Å sampling and 80 keV).</span>
+        <span class="n">projected64</span> <span class="o">=</span> <span class="n">to_double</span><span class="p">(</span><span class="n">projected</span><span class="p">)</span>
+        <span class="n">moment</span> <span class="o">=</span> <span class="n">projected64</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">projected64</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">leading</span><span class="p">(</span><span class="n">hermitian</span><span class="p">,</span> <span class="n">threshold</span><span class="p">):</span>
-            <span class="n">values</span><span class="p">,</span> <span class="n">vectors</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigh</span><span class="p">(</span><span class="n">hermitian</span><span class="p">)</span>
-            <span class="n">values</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">values</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-            <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">xp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">threshold</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
-            <span class="k">return</span> <span class="n">vectors</span><span class="p">[:,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">][:,</span> <span class="p">:</span><span class="n">count</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">conj</span><span class="p">(),</span> <span class="n">xp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+            <span class="n">values</span><span class="p">,</span> <span class="n">vectors</span> <span class="o">=</span> <span class="n">descending_eigh</span><span class="p">(</span><span class="n">hermitian</span><span class="p">)</span>
+            <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">double_xp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">threshold</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+            <span class="k">return</span> <span class="n">vectors</span><span class="p">[:,</span> <span class="p">:</span><span class="n">count</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">conj</span><span class="p">(),</span> <span class="n">double_xp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
 
         <span class="n">_</span><span class="p">,</span> <span class="n">spectrum</span> <span class="o">=</span> <span class="n">leading</span><span class="p">(</span><span class="n">moment</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
         <span class="n">largest</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">spectrum</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">spectrum</span><span class="p">)</span> <span class="k">else</span> <span class="mf">0.0</span>
@@ -5914,19 +5940,22 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="c1"># the floor sits above the single-precision noise of the coarse matrix</span>
         <span class="c1"># (~1e-7 relative) and far below any usable tolerance, so the row space</span>
         <span class="c1"># is captured whole without admitting round-off directions</span>
-        <span class="n">lattice_rows</span> <span class="o">=</span> <span class="n">projected</span><span class="p">[</span><span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lattice</span><span class="p">)]</span>
+        <span class="n">lattice_rows</span> <span class="o">=</span> <span class="n">projected64</span><span class="p">[</span><span class="n">double_xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">lattice</span><span class="p">)]</span>
         <span class="n">lattice_basis</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">leading</span><span class="p">(</span>
             <span class="n">lattice_rows</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">lattice_rows</span><span class="p">,</span> <span class="n">largest</span> <span class="o">*</span> <span class="mf">1e-6</span>
         <span class="p">)</span>
 
         <span class="c1"># what the built beams do not already span, by tolerance</span>
-        <span class="n">residual</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">moment</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="n">residual</span> <span class="o">=</span> <span class="n">double_xp</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">moment</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">complex128</span><span class="p">)</span>
         <span class="n">residual</span> <span class="o">=</span> <span class="n">residual</span> <span class="o">-</span> <span class="n">lattice_basis</span><span class="o">.</span><span class="n">conj</span><span class="p">()</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">lattice_basis</span>
         <span class="n">extra_basis</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">leading</span><span class="p">(</span>
             <span class="n">residual</span> <span class="o">@</span> <span class="n">moment</span> <span class="o">@</span> <span class="n">residual</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tolerance</span> <span class="o">*</span> <span class="n">largest</span>
         <span class="p">)</span>
 
-        <span class="n">w</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">lattice_basis</span><span class="p">,</span> <span class="n">extra_basis</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+            <span class="n">double_xp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">lattice_basis</span><span class="p">,</span> <span class="n">extra_basis</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">spectrum</span> <span class="o">=</span> <span class="n">xp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">spectrum</span><span class="p">)</span>
 
         <span class="c1"># order the retained modes by how much of the expansion they carry, so</span>
         <span class="c1"># that a rank cap keeps the largest and the reported spectrum descends;</span>

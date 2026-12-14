@@ -618,15 +618,22 @@ document.addEventListener("DOMContentLoaded", () => {
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#upcoming-1-1-0">Upcoming: 1.1.0</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">1.0.11</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">1.0.12</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed-results-that-change">Fixed: results that change</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed-errors-and-crashes">Fixed: errors and crashes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed-errors">Fixed: errors</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-behaviour">Changed: behaviour</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#known-issues">Known issues</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">1.0.10</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">1.0.9</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">1.0.8</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">1.0.11</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Fixed: results that change</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed-errors-and-crashes">Fixed: errors and crashes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">Changed: behaviour</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">1.0.10</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">1.0.9</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">1.0.8</a></li>
 </ul>
             </nav>
         </div>
@@ -648,6 +655,19 @@ heading <code class="docutils literal notranslate"><span class="pre">##</span> <
 <p>Fixes that were also released in 1.0.11 are listed under that version as well.</p>
 <p>Features:</p>
 <ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">CrystalPotential(...,</span> <span class="pre">mixing=&quot;phase_scramble&quot;)</span></code> combines all frozen-phonon configurations of the unit in every slice,
+as the sum of their transmission functions with independent random phases divided by their number (B.G. Mendis,
+Microsc. Microanal. 29 (2023) 1111), so that a single pass samples all frozen-phonon pathways and a small pool gives a
+smooth thermal diffuse background; the default <code class="docutils literal notranslate"><span class="pre">mixing=&quot;random&quot;</span></code> draws one configuration per lateral tile as before.
+The pool is the unit’s own. One set of phases mixes the whole slice, so a unit with more than one configuration must
+span the lateral cell: <code class="docutils literal notranslate"><span class="pre">repetitions[:2]</span></code> other than <code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">1)</span></code> raise a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. A unit without frozen phonons is
+not mixed, and a unit known to be displaced along the beam warns at construction. The mixed slices are transmission
+functions, so <code class="docutils literal notranslate"><span class="pre">generate_slices</span></code> takes the <code class="docutils literal notranslate"><span class="pre">energy</span></code> for them, which the Fourier multislice passes; the multislice
+rescales every wave function to its incident intensity after each slice, since a mixed transmission function is not
+unitary, so the intensity a static potential loses is kept as well; with emulated double precision on Metal this
+multislice runs on the host. <code class="docutils literal notranslate"><span class="pre">build()</span></code>, iteration and <code class="docutils literal notranslate"><span class="pre">generate_chunked_slices</span></code> of a mixed crystal, the scattering
+matrix, the core-loss multislice and <code class="docutils literal notranslate"><span class="pre">RealSpaceMultislice</span></code> raise <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> for it, also when a lazy run
+is set up (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/703">PR #703</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/723">PR #723</a>)</p></li>
 <li><p>Double precision on Apple Metal: the device <code class="docutils literal notranslate"><span class="pre">mps</span></code> with <code class="docutils literal notranslate"><span class="pre">precision:</span> <span class="pre">float64</span></code> (it was refused before) keeps
 the data as float64 on the host and runs the Fourier multislice (also the core-loss one), the
 infinite-projection potential and the large host FFTs on the GPU in double-float arithmetic (pairs of
@@ -752,12 +772,48 @@ returning a <code class="docutils literal notranslate"><span class="pre">GPAWMag
 <li><p><code class="docutils literal notranslate"><span class="pre">GPAWParametrization</span></code> is now usable: it fits a Lobato-form IAM potential to the X-ray scattering factor
 of an all-electron GPAW calculation, with working ionization support and a regularized fit
 (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/329">PR #329</a>)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">Potential(sampling=&quot;auto&quot;,</span> <span class="pre">slice_thickness=&quot;auto&quot;)</span></code> automatically finds a grid commensurate with the atomic
-lattice — so translation-equivalent atoms discretize identically — near the usual default targets
-(<span class="math notranslate nohighlight">\(0.05 \ \mathrm{Å}\)</span>, <span class="math notranslate nohighlight">\(1 \ \mathrm{Å}\)</span>), preferring FFT-fast grid sizes wherever that is compatible with
-commensurability. New <code class="docutils literal notranslate"><span class="pre">grid.round-to-fast-fft</span></code> config key (<code class="docutils literal notranslate"><span class="pre">'auto'</span></code>/<code class="docutils literal notranslate"><span class="pre">True</span></code>/<code class="docutils literal notranslate"><span class="pre">False</span></code>), <code class="docutils literal notranslate"><span class="pre">Grid.round_to_fast_fft()</span></code>,
-and <code class="docutils literal notranslate"><span class="pre">is_fast_fft_size</span></code>/<code class="docutils literal notranslate"><span class="pre">next_fast_fft_size</span></code> helpers in <code class="docutils literal notranslate"><span class="pre">abtem.core.fft</span></code>
-(<a class="reference external" href="https://github.com/abTEM/abTEM/pull/274">PR #274</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/347">PR #347</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Potential</span></code> chooses its grid and slices commensurate with the atoms, so translation-equivalent atoms
+discretize identically, preferring FFT-fast grid sizes wherever that is compatible with commensurability
+(<a class="reference external" href="https://github.com/abTEM/abTEM/pull/274">PR #274</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/347">PR #347</a>)</p>
+<ul>
+<li><p><strong>Behaviour change:</strong> <code class="docutils literal notranslate"><span class="pre">sampling</span></code> and <code class="docutils literal notranslate"><span class="pre">slice_thickness</span></code> are the largest sampling and slice thickness to
+accept, as before, but the grid is now the coarsest one commensurate with the atom planes that meets the
+sampling, and each atomic plane lies inside its own slice, so a slice limit does not cut an atom (which
+would split it between two slices and bias <code class="docutils literal notranslate"><span class="pre">projection=&quot;finite&quot;</span></code>); the one exception is a plane on a cell face, which the face cuts, so the
+faces are slice limits that can fall on an atom. Planes on a lattice along z, as in a crystal, get equal slices: as many
+lattice steps as fit the thickness, or the step divided into the fewest equal parts that fit when it is
+wider, with the limits half a step off the lattice; only the two slices at the faces differ, so the
+Fresnel propagator is computed about three times, not once per slice. Other planes get limits midway
+between them, and a gap wider than the thickness a slice centred on each plane and empty slices between.
+This also applies to an explicit numeric
+<code class="docutils literal notranslate"><span class="pre">sampling</span></code> and <code class="docutils literal notranslate"><span class="pre">slice_thickness</span></code>, which results of an existing script depend on: <code class="docutils literal notranslate"><span class="pre">Potential(si</span> <span class="pre">*</span> <span class="pre">(3,</span> <span class="pre">3,</span> <span class="pre">2),</span> <span class="pre">sampling=0.05,</span> <span class="pre">slice_thickness=1.0)</span></code> (cubic Si) has 336 × 336 grid points instead of 326 × 326, and 17
+slices (0.34 and 0.68 Å) instead of 11 of 0.987 Å, so a multislice simulation does up to about twice
+as many slices (Si at 1.3 to 1.35 Å: 1.8 to 1.9 times dev’s, and 2.0 to 2.4 times the multislice time) where
+the planes are further apart than the thickness. Use <code class="docutils literal notranslate"><span class="pre">gpts</span></code> and <code class="docutils literal notranslate"><span class="pre">num_slices</span></code> to set
+the discretization explicitly; <code class="docutils literal notranslate"><span class="pre">commensurate=False</span></code> restores the plain grid and uniform slices</p></li>
+<li><p>Neither is ever coarser than requested. A commensurate grid that would need more than 15 % more grid
+points than the plain grid along an axis (atom planes about as fine as the sampling) gives way to the
+plain grid. Axes along which the atoms are not periodic (<code class="docutils literal notranslate"><span class="pre">pbc</span></code>, read along the axes of the potential, so
+also for <code class="docutils literal notranslate"><span class="pre">plane=&quot;xz&quot;</span></code>), and an <code class="docutils literal notranslate"><span class="pre">AtomsEnsemble</span></code> of several configurations, get the plain grid and uniform
+slices. Atoms passed one at a time, such as the snapshots of a trajectory, each get their own grid and
+slicing (use <code class="docutils literal notranslate"><span class="pre">FrozenPhonons</span></code>, an <code class="docutils literal notranslate"><span class="pre">AtomsEnsemble</span></code>, or <code class="docutils literal notranslate"><span class="pre">gpts</span></code> and <code class="docutils literal notranslate"><span class="pre">num_slices</span></code>), and <code class="docutils literal notranslate"><span class="pre">Potential</span></code> and
+<code class="docutils literal notranslate"><span class="pre">GPAWPotential</span></code> can give a different number of slices for the same <code class="docutils literal notranslate"><span class="pre">slice_thickness</span></code>, which fails when
+they are combined: pass <code class="docutils literal notranslate"><span class="pre">slice_thickness=potential.slice_thickness</span></code> to the <code class="docutils literal notranslate"><span class="pre">GPAWPotential</span></code></p></li>
+<li><p>The grid of a <code class="docutils literal notranslate"><span class="pre">Potential</span></code> is a grid abTEM derives itself, so it is rounded up to a fast FFT length in
+<code class="docutils literal notranslate"><span class="pre">grid.round-to-fast-fft:</span> <span class="pre">auto</span></code> (the default) also when a numeric <code class="docutils literal notranslate"><span class="pre">sampling</span></code> is given, and also for
+atoms that are not periodic (a molecule’s 246 × 260 grid becomes 250 × 270); <code class="docutils literal notranslate"><span class="pre">commensurate=False</span></code> leaves it
+as <code class="docutils literal notranslate"><span class="pre">Grid</span></code> derives it</p></li>
+<li><p>The defaults are the configuration keys <code class="docutils literal notranslate"><span class="pre">potential.sampling</span></code> (<span class="math notranslate nohighlight">\(0.05 \ \mathrm{Å}\)</span>) and
+<code class="docutils literal notranslate"><span class="pre">potential.slice-thickness</span></code> (<span class="math notranslate nohighlight">\(1 \ \mathrm{Å}\)</span>); a default grid yields to a <code class="docutils literal notranslate"><span class="pre">gpts</span></code> or <code class="docutils literal notranslate"><span class="pre">sampling</span></code> of the
+waves it is matched to</p></li>
+<li><p>New <code class="docutils literal notranslate"><span class="pre">num_slices</span></code>, which divides the height into that many equal slices, for exact control of the
+slicing as <code class="docutils literal notranslate"><span class="pre">gpts</span></code> gives of the grid</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MagneticField</span></code> and <code class="docutils literal notranslate"><span class="pre">VectorPotential</span></code> take the same arguments and choose the same grid and slices as a
+<code class="docutils literal notranslate"><span class="pre">Potential</span></code> of the same atoms</p></li>
+<li><p>New <code class="docutils literal notranslate"><span class="pre">grid.round-to-fast-fft</span></code> config key (<code class="docutils literal notranslate"><span class="pre">'auto'</span></code>/<code class="docutils literal notranslate"><span class="pre">True</span></code>/<code class="docutils literal notranslate"><span class="pre">False</span></code>), <code class="docutils literal notranslate"><span class="pre">Grid.round_to_fast_fft()</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">is_fast_fft_size</span></code>/<code class="docutils literal notranslate"><span class="pre">next_fast_fft_size</span></code> helpers in <code class="docutils literal notranslate"><span class="pre">abtem.core.fft</span></code></p></li>
+</ul>
+</li>
 <li><p>Significant improvements on simulating large potentials on GPU, alongside minor performance improvements
 (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/269">PR #269</a>)</p>
 <ul>
@@ -769,6 +825,11 @@ bounded; new config key <code class="docutils literal notranslate"><span class="
 turned out to cost tens of GB on FFT-unfriendly grids</p></li>
 </ul>
 </li>
+<li><p><code class="docutils literal notranslate"><span class="pre">FresnelPropagator</span></code> is renamed <code class="docutils literal notranslate"><span class="pre">FreeSpacePropagator</span></code>, since its default exact order is the angular spectrum
+method, not the Fresnel approximation (<a class="reference external" href="https://github.com/abTEM/abTEM/discussions/683">discussion #683</a>);
+<code class="docutils literal notranslate"><span class="pre">_fresnel_propagator_array</span></code> and its tilted variants are renamed to match. The old names still work for one
+release, with a <code class="docutils literal notranslate"><span class="pre">FutureWarning</span></code>. A <code class="docutils literal notranslate"><span class="pre">FreeSpacePropagator</span></code> pickled with this version does not unpickle with an
+earlier one, as on a dask worker of an older abTEM (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/725">PR #725</a>)</p></li>
 <li><p><strong>Bloch waves default to the non-paraxial wave equation, <code class="docutils literal notranslate"><span class="pre">use_wave_eq=&quot;exact&quot;</span></code></strong>, the counterpart of the
 default exact multislice propagator, <code class="docutils literal notranslate"><span class="pre">FourierMultislice(order=&quot;exact&quot;)</span></code>
 (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/447">PR #447</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/448">PR #448</a>).
@@ -965,9 +1026,37 @@ installs every optional runtime dependency (<a class="reference external" href="
 an axis before the last four (such as <code class="docutils literal notranslate"><span class="pre">gaussian_source_size</span></code> of a scan with a further ensemble axis) aborts the
 process. Selecting the <code class="docutils literal notranslate"><span class="pre">mps</span></code> device with an older torch already installed now raises a <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> asking for
 an upgrade, instead of aborting later; upgrade with <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-U</span> <span class="pre">torch</span></code></p></li>
+<li><p>New <code class="docutils literal notranslate"><span class="pre">cuda12</span></code> and <code class="docutils literal notranslate"><span class="pre">cuda13</span></code> extras install CuPy for NVIDIA GPUs together with the CUDA libraries as pip wheels, so
+only a recent enough NVIDIA driver is needed, no CUDA toolkit: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">abtem[cuda12]</span></code> gives
+<code class="docutils literal notranslate"><span class="pre">cupy-cuda12x[ctk]&gt;=14.2.0</span></code>, and <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">abtem[cuda13]</span></code> gives <code class="docutils literal notranslate"><span class="pre">cupy-cuda13x[ctk]&gt;=14.2.0</span></code>. <code class="docutils literal notranslate"><span class="pre">cuda13</span></code> needs a
+driver that supports CUDA 13 (<code class="docutils literal notranslate"><span class="pre">nvidia-smi</span></code> shows the highest CUDA version the driver supports). Install only one of
+them; neither is part of <code class="docutils literal notranslate"><span class="pre">abtem[all]</span></code>. CuPy 14.2.0 is the first release that loads cuSOLVER from those wheels
+(<a class="reference external" href="https://github.com/abTEM/abTEM/pull/717">PR #717</a>)</p></li>
 </ul>
 <p>Bugfixes:</p>
 <ul class="simple">
+<li><p><strong>Behaviour change:</strong> <code class="docutils literal notranslate"><span class="pre">MagneticField</span></code> and <code class="docutils literal notranslate"><span class="pre">VectorPotential</span></code> interpolate their tabulated integrals between the
+0.1 Å table nodes along z instead of snapping each slice limit to the nearest node. A limit halfway between two
+nodes moved a whole node interval of the atom’s integral between the neighbouring slices depending on one
+ulp, which moved the transverse components of the first slice near the atom by up to 60 % (5 % of the
+field’s maximum). Slices whose limits lie off the nodes change slightly; the slices of a cell still add up to the same
+integral through it</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MeasurementsEnsemble.show()</span></code> plots along the last ensemble axis that is not exploded instead of raising <code class="docutils literal notranslate"><span class="pre">IndexError</span></code>; exploding every axis raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that says why. <code class="docutils literal notranslate"><span class="pre">RealSpaceLineProfiles.show(logscale=True)</span></code> works (the keyword reached matplotlib’s <code class="docutils literal notranslate"><span class="pre">Line2D</span></code>), with limits computed for positive values with one margin rule, and a warning when there is none. <code class="docutils literal notranslate"><span class="pre">max_batch_multislice</span></code> and the other batch sizes accept NumPy integers. <code class="docutils literal notranslate"><span class="pre">show_atoms</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a plane that is not a string such as <code class="docutils literal notranslate"><span class="pre">'xy'</span></code>; the pair of viewing angles its documentation offered was never implemented, and the documentation now says so. Also in 1.0.12.</p></li>
+<li><p>C-PRISM (<code class="docutils literal notranslate"><span class="pre">upsample=True</span></code>) in single precision chooses the retained modes in double precision. The eigendecompositions
+that pick them are of normal matrices, which square the condition number, so in single precision the weakest
+directions spanned by the built beams (a few 1e-4 of the largest) mixed with the round-off null space and were
+partly dropped: the plane-wave branch, meant to be PRISM exactly, was up to 1e-4 off it on a 50-90 mrad band, by an
+amount set by the GPU’s rounding (1e-4 on an RTX 5080, 4e-6 on an RTX 4090). It is now 3e-6 on both. The extra
+double-precision work typically costs about 1 % of the Gram matrix accumulation the compression already does
+(more at large semiangles on coarse grids).</p></li>
+<li><p>The band solver (<code class="docutils literal notranslate"><span class="pre">bloch.solver:</span> <span class="pre">band</span></code>) solves a single-precision matrix on the host in double precision, as NumPy’s
+<code class="docutils literal notranslate"><span class="pre">eigh</span></code> does, and rounds the amplitudes back. Reduced in single precision, the band form was 1.2 to 3.4 times as far
+from the answer as rounding the matrix alone, by an amount that depended on how the BLAS divided its products
+between threads (a 960-beam baddeleyite matrix at 1000 Å: 1.0e-5 to 2.9e-5 of the largest amplitude, 8.5e-6 for
+the rounding). <code class="docutils literal notranslate"><span class="pre">test_band_solver_in_single_precision_is_as_accurate_as_eigh</span></code> failed or passed with the thread
+count. The double-precision solve is as fast or faster on the host (960 to 4000 beams on 8 cores: 1.6 to 2.8 times
+faster, 0.07 against 0.11 s at 960). Only an explicit <code class="docutils literal notranslate"><span class="pre">solver='band'</span></code> with <code class="docutils literal notranslate"><span class="pre">precision:</span> <span class="pre">float32</span></code> on the CPU is
+affected; <code class="docutils literal notranslate"><span class="pre">auto</span></code> takes <code class="docutils literal notranslate"><span class="pre">eigh</span></code> there, and the GPU path is unchanged.</p></li>
 <li><p>A lazy <code class="docutils literal notranslate"><span class="pre">DiffractionPatterns.integrate_radial</span></code> and <code class="docutils literal notranslate"><span class="pre">azimuthal_average</span></code> of integer counts declare the dtype they
 compute. <code class="docutils literal notranslate"><span class="pre">integrate_radial</span></code> declared the integer dtype of the counts but summed to <code class="docutils literal notranslate"><span class="pre">int64</span></code>, which is now the
 declared and computed dtype (floating point counts keep theirs; with a <code class="docutils literal notranslate"><span class="pre">sensitivity</span></code> the result has the
@@ -1454,7 +1543,7 @@ exactly that many slices or grid points. Rounding noise in the quotient (<code c
 <code class="docutils literal notranslate"><span class="pre">36.00000000000001</span></code>) used to add one: 37 slices of 0.2919 Å instead of 36 of 0.3 Å, <code class="docutils literal notranslate"><span class="pre">gpts=(37,</span> <span class="pre">19)</span></code>
 instead of <code class="docutils literal notranslate"><span class="pre">(36,</span> <span class="pre">18)</span></code>. This applies to <code class="docutils literal notranslate"><span class="pre">Potential</span></code>, <code class="docutils literal notranslate"><span class="pre">CrystalPotential</span></code>, <code class="docutils literal notranslate"><span class="pre">Grid</span></code>, <code class="docutils literal notranslate"><span class="pre">GridScan</span></code>,
 <code class="docutils literal notranslate"><span class="pre">Images.interpolate</span></code>, the line-profile <code class="docutils literal notranslate"><span class="pre">interpolate</span></code>, the detectors’ <code class="docutils literal notranslate"><span class="pre">resample</span></code>, the grid of
-<code class="docutils literal notranslate"><span class="pre">Potential(sampling=&quot;auto&quot;)</span></code> and the target grid of <code class="docutils literal notranslate"><span class="pre">commensurate_gpts</span></code>. A quotient with a genuine
+the default grid of <code class="docutils literal notranslate"><span class="pre">Potential</span></code> and the target grid of <code class="docutils literal notranslate"><span class="pre">commensurate_gpts</span></code>. A quotient with a genuine
 remainder still rounds up. A repeated <code class="docutils literal notranslate"><span class="pre">GPAWPotential</span></code> with a transformed cell now matches the tiled
 one-cell potential, where its slices took one z sample more from the sixth slice on</p></li>
 <li><p><strong>Behaviour change:</strong> <code class="docutils literal notranslate"><span class="pre">LineScan(sampling=...)</span></code> with <code class="docutils literal notranslate"><span class="pre">endpoint=True</span></code> (the default) spaces its positions
@@ -1815,11 +1904,70 @@ and that 2 GPUs are visible, and the managed venv installs <code class="docutils
 <code class="docutils literal notranslate"><span class="pre">cupy-cuda12x</span></code>, instead of an unpinned <code class="docutils literal notranslate"><span class="pre">cuda-bindings</span></code> from NVIDIA’s package index. <strong>Behaviour change:</strong>
 <code class="docutils literal notranslate"><span class="pre">ABTEM_CI_MULTIGPU</span></code> is enabled only by <code class="docutils literal notranslate"><span class="pre">1</span></code>; <code class="docutils literal notranslate"><span class="pre">0</span></code> and empty disable it, and any other value, such as <code class="docutils literal notranslate"><span class="pre">yes</span></code> or <code class="docutils literal notranslate"><span class="pre">true</span></code>,
 fails the run at the start. Before, any non-empty value, <code class="docutils literal notranslate"><span class="pre">0</span></code> included, enabled it (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/708">PR #708</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">show(logscale=True,</span> <span class="pre">common_color_scale=True)</span></code> of images with a zero pixel, or a member that is all zero, no longer
+raises <code class="docutils literal notranslate"><span class="pre">ValueError:</span> <span class="pre">Invalid</span> <span class="pre">vmin</span> <span class="pre">or</span> <span class="pre">vmax</span></code>, for real and complex images alike, and neither does <code class="docutils literal notranslate"><span class="pre">set_value_limits</span></code>
+with a lower limit of 0 on a log scale. The limits were written into the <code class="docutils literal notranslate"><span class="pre">LogNorm</span></code> unchanged, so a minimum of 0 was
+an invalid limit. When limits shared by all members have a lower limit of 0 or below on a log scale and a positive
+value exists, the lower limit is now the smallest positive value of the whole ensemble (the amplitude, for complex
+images), the same for every member. An ensemble with no positive value keeps its limits as before. <strong>Behaviour
+change:</strong> <code class="docutils literal notranslate"><span class="pre">set_logscale</span></code> applies the shared limits again to the new norm, so after a common colour scale
+<code class="docutils literal notranslate"><span class="pre">set_logscale(True)</span></code> keeps one lower limit for all members instead of each member’s own, and <code class="docutils literal notranslate"><span class="pre">set_logscale(False)</span></code>
+restores the shared lower limit instead of keeping the logarithmic one</p></li>
+<li><p>Setting both <code class="docutils literal notranslate"><span class="pre">ABTEM_&lt;SECTION&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">ABTEM_&lt;SECTION&gt;__&lt;KEY&gt;</span></code> (for example <code class="docutils literal notranslate"><span class="pre">ABTEM_DIAGNOSTICS=1</span></code> with
+<code class="docutils literal notranslate"><span class="pre">ABTEM_DIAGNOSTICS__TASK_PROGRESS=1</span></code>), or their deprecated <code class="docutils literal notranslate"><span class="pre">DASK_</span></code> forms, no longer raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> at
+<code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">abtem</span></code> or drops the key, depending on the order of the environment. <strong>Behaviour change:</strong> the variable of the
+key wins, whatever the order, and the variable of the section is ignored with a <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> that names both; a
+section given as a dict (<code class="docutils literal notranslate"><span class="pre">ABTEM_DIAGNOSTICS=&quot;{'task-progress':</span> <span class="pre">False}&quot;</span></code>) is kept, with the key overridden</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LineScan</span></code> and <code class="docutils literal notranslate"><span class="pre">GridScan</span></code> raise <code class="docutils literal notranslate"><span class="pre">ValueError:</span> <span class="pre">gpts</span> <span class="pre">must</span> <span class="pre">be</span> <span class="pre">greater</span> <span class="pre">than</span> <span class="pre">0</span></code> when constructed with a number of
+positions below 1, and <code class="docutils literal notranslate"><span class="pre">LineScan.gpts</span></code> and <code class="docutils literal notranslate"><span class="pre">GridScan.gpts</span></code> when set to a number below 1. A scan with zero positions
+was accepted and failed later, far from the cause: with a <code class="docutils literal notranslate"><span class="pre">ZeroDivisionError</span></code> in the chunking of a lazy run, or with a
+<code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> about the axes metadata of an eager one. <strong>Behaviour change:</strong> <code class="docutils literal notranslate"><span class="pre">LineScan(gpts=0,</span> <span class="pre">sampling=...)</span></code> raises
+too; it used to let the sampling decide the number of positions</p></li>
+<li><p>Bloch waves on a ROCm GPU (<code class="docutils literal notranslate"><span class="pre">solver=&quot;eigh&quot;</span></code>, and <code class="docutils literal notranslate"><span class="pre">solver=&quot;auto&quot;</span></code> below the size at which it takes the band solver) raised
+<code class="docutils literal notranslate"><span class="pre">CUSOLVERError:</span> <span class="pre">rocblas_status_not_implemented</span></code>: the HIP binding of CuPy has no <code class="docutils literal notranslate"><span class="pre">syevd</span></code>, which the in-place solve called
+directly. On ROCm the structure matrix is now solved by <code class="docutils literal notranslate"><span class="pre">cupy.linalg.eigh</span></code>, which copies it and is slow at
+1000 beams and more (60.8 s for 2000 beams on an MI250X), where a <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> says so once; on CUDA and on the CPU the in-place solve is unchanged (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/714">PR #714</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">==</span></code> compares a list, tuple or dict holding arrays or <code class="docutils literal notranslate"><span class="pre">dask.delayed</span></code> values item by item, by the same rules as
+attributes. An object holding one, such as a <code class="docutils literal notranslate"><span class="pre">GPAWPotential</span></code> from a list of <code class="docutils literal notranslate"><span class="pre">.gpw</span></code> paths and any <code class="docutils literal notranslate"><span class="pre">CrystalPotential</span></code>,
+<code class="docutils literal notranslate"><span class="pre">SMatrix</span></code> or multislice transform holding it, never equalled its own copy. A list, tuple or dict of numbers and
+arrays now compares the same whatever the order of its items, and a difference after a lazy item is found.
+<strong>Behaviour change:</strong> a list or tuple of abTEM objects equals a tuple or list of the same objects, and numbers in it
+compare to the tolerance of <code class="docutils literal notranslate"><span class="pre">np.allclose</span></code> (integers exactly), where <code class="docutils literal notranslate"><span class="pre">==</span></code> on the container decided before. The
+numbers of a dict, such as a probe’s aberration coefficients, compare to the same tolerance, as a number attribute
+does; they compared exactly. <strong>Behaviour change:</strong> an error raised by an abTEM object’s own <code class="docutils literal notranslate"><span class="pre">==</span></code> while such a
+container is compared now escapes, as it already does for an object held directly; before, the container read as
+different. <code class="docutils literal notranslate"><span class="pre">==</span></code> between objects holding lists of delayed values with different keys, such as
+<code class="docutils literal notranslate"><span class="pre">GPAWPotential([&quot;a.gpw&quot;,</span> <span class="pre">&quot;b.gpw&quot;])</span></code> and <code class="docutils literal notranslate"><span class="pre">GPAWPotential([&quot;a.gpw&quot;,</span> <span class="pre">&quot;c.gpw&quot;])</span></code>, raises <code class="docutils literal notranslate"><span class="pre">LazyComparisonError</span></code> (a
+<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>) instead of returning <code class="docutils literal notranslate"><span class="pre">False</span></code>, as for a held dask array of another name</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">GPAWPotential</span></code> from GPAW calculators (one, or a list) equals its copy and one built from the same calculators; it
+compared by identity. A <code class="docutils literal notranslate"><span class="pre">_DummyGPAW</span></code> compares by value, leaving out its grid descriptor and comparing the mode and
+exchange-correlation functional by their <code class="docutils literal notranslate"><span class="pre">todict()</span></code> settings; its dask token, but not that of a <code class="docutils literal notranslate"><span class="pre">GPAWPotential</span></code>,
+changes</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">==</span></code> between objects holding a list with a measurement ensemble that has only ensemble axes (from <code class="docutils literal notranslate"><span class="pre">integrate_radial</span></code>
+over a non-linear axis) and <code class="docutils literal notranslate"><span class="pre">None</span></code> or another object returns <code class="docutils literal notranslate"><span class="pre">False</span></code> instead of raising <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code></p></li>
+<li><p>A detector, <code class="docutils literal notranslate"><span class="pre">apply_ctf</span></code> or another transform of lazy waves whose scan axis is sliced to no positions (<code class="docutils literal notranslate"><span class="pre">waves[2:2]</span></code>)
+returns an empty result, as for eager waves, instead of raising <code class="docutils literal notranslate"><span class="pre">TypeError:</span> <span class="pre">ScanAxis</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">support</span> <span class="pre">a</span> <span class="pre">negative</span> <span class="pre">or</span> <span class="pre">empty</span> <span class="pre">slice</span></code></p></li>
+<li><p>An FFT under <code class="docutils literal notranslate"><span class="pre">fft:</span> <span class="pre">fftw</span></code> of an empty array, such as the multislice of waves sliced to no scan positions
+(<code class="docutils literal notranslate"><span class="pre">waves[2:2]</span></code>), or of an aligned view with a length-1 axis made with <code class="docutils literal notranslate"><span class="pre">None</span></code>, no longer raises
+<code class="docutils literal notranslate"><span class="pre">ValueError:</span> <span class="pre">Invalid</span> <span class="pre">input</span> <span class="pre">striding</span></code> in some runs; the array is copied to the layout the FFTW plans are made for</p></li>
+<li><p>An FFT of an empty array on CuPy, or on torch 2.14 on the CPU (the Metal layer’s emulation), no longer raises
+<code class="docutils literal notranslate"><span class="pre">ValueError:</span> <span class="pre">Invalid</span> <span class="pre">number</span> <span class="pre">of</span> <span class="pre">FFT</span> <span class="pre">data</span> <span class="pre">points</span> <span class="pre">(0)</span></code> or a oneMKL DFTI error; the result is empty, with the input’s
+shape and the transform’s complex dtype</p></li>
+<li><p>On Metal, the truth value of an array of more than one element raises NumPy’s <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> instead of torch’s
+<code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>, and that of an empty one follows NumPy (it raises from NumPy 2.2), so <code class="docutils literal notranslate"><span class="pre">==</span></code> between objects holding a
+list, tuple or dict of Metal arrays compares them item by item instead of raising</p></li>
+<li><p>Real-space multislice on the CPU aborted the whole process on macOS (<code class="docutils literal notranslate"><span class="pre">Numba</span> <span class="pre">workqueue</span> <span class="pre">threading</span> <span class="pre">layer</span> <span class="pre">is</span> <span class="pre">terminating:</span> <span class="pre">Concurrent</span> <span class="pre">access</span> <span class="pre">has</span> <span class="pre">been</span> <span class="pre">detected</span></code>) as soon as dask ran its Laplacian stencil from several threads, with every numba installation that has neither TBB nor OpenMP; the launches of the stencil now take turns under that layer and stay concurrent under the others (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/713">#713</a>).</p></li>
+<li><p>The GPU Laplacian stencil of <code class="docutils literal notranslate"><span class="pre">RealSpaceMultislice</span></code> returns an empty result for a batch of 0 instead of launching a kernel with a grid of depth 0, which CUDA rejects: lazy waves sliced to no positions with <code class="docutils literal notranslate"><span class="pre">expansion_scope=&quot;full&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">return_backscattered=True</span></code> (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/713">#713</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">test_packed_blocks_are_released_as_they_are_extracted</span></code> failed now and then on slow or loaded machines (a peak of 7
+packed blocks against a bound of 6 on a macOS CI runner). With the extract priority, the peak grows with the load;
+without it, it grows with the number of blocks. The test now scans 64 blocks instead of 32, and the bound is 6 blocks
+per worker instead of 3. With 3 times as many test processes as cores, the peak was 4-8 with the priority and 16-60
+without it (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/730">PR #730</a>)</p></li>
 </ul>
 <p>Documentation:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">sampling=&quot;auto&quot;</span></code>/<code class="docutils literal notranslate"><span class="pre">slice_thickness=&quot;auto&quot;</span></code> documented in detail in the potentials walkthrough, including a
-worked example of the commensurability artifact they remove; cross-referenced from the convergence appendix
+<li><p>The commensurate grid and slicing of <code class="docutils literal notranslate"><span class="pre">Potential</span></code> documented in detail in the potentials walkthrough,
+including a worked example of the commensurability artifact they remove; cross-referenced from the convergence appendix
 (manual commensurate sampling) and the performance-tips appendix (fast FFT sizes)</p></li>
 <li><p>New tutorial on phonon-loss spectroscopy: energy-resolved frozen phonons, the decomposition into total, elastic
 and diffuse intensity, the momentum-resolved spectrum <span class="math notranslate nohighlight">\(S(q, E)\)</span>, the spectral detectors and detailed-balance
@@ -1850,13 +1998,85 @@ array; it said the function takes the array (<a class="reference external" href=
 </ul>
 </section>
 <section id="id1">
-<h2>1.0.11<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<h2>1.0.12<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<p>A bugfix release on top of 1.0.11 with fixes ported from <code class="docutils literal notranslate"><span class="pre">dev</span></code>; no features, and no default changes beyond the fixes below. A few fixes add a keyword (<code class="docutils literal notranslate"><span class="pre">correct_surfaces</span></code>, <code class="docutils literal notranslate"><span class="pre">normalize</span></code>, <code class="docutils literal notranslate"><span class="pre">logscale</span></code>).
+It also includes fixes from before 1.0.11 that the 1.0.11 port missed, among them <a class="reference external" href="https://github.com/abTEM/abTEM/pull/563">#563</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/524">#524</a> and <a class="reference external" href="https://github.com/abTEM/abTEM/pull/460">#460</a>.</p>
+<section id="fixed-results-that-change">
+<h3>Fixed: results that change<a class="headerlink" href="#fixed-results-that-change" title="Link to this heading">#</a></h3>
+<p>Magnitudes are from small test systems and vary with the data.</p>
+<p><strong>PRISM</strong></p>
+<ul class="simple">
+<li><p>Potentials with several exit planes work in scans and reductions, and results have multislice’s shape and agree with it to float32 round-off (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/563">#563</a>, fixes <a class="reference external" href="https://github.com/abTEM/abTEM/issues/398">#398</a>). Eager frozen-phonon runs with a waves detector return every configuration.</p></li>
+<li><p>The default band limit is that of the full grid, so patterns, radial bins and automatic outer angles match multislice (38×38 pixels instead of 26×22 in one example) (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/656">#656</a>).</p></li>
+<li><p>Eager reductions honour <code class="docutils literal notranslate"><span class="pre">max_batch_multislice</span></code>, and automatic batch sizes count exit planes, detector outputs and the crop box; chunks were up to 6× the configured size (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/678">#678</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/649">#649</a>).</p></li>
+</ul>
+<p><strong>Potentials and multislice</strong></p>
+<ul class="simple">
+<li><p>An unseeded <code class="docutils literal notranslate"><span class="pre">CrystalPotential</span></code> is one crystal per simulation instead of a new frozen-phonon mosaic for every chunk (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/524">#524</a>). Pass seeds for independent crystals.</p></li>
+<li><p>Real-space multislice applies the beam tilt (tilted waves were propagated as untilted), and its series is correct from order 4 (order-6 error 4.7e-5 → 6.1e-8) (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/628">#628</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/678">#678</a>).</p></li>
+<li><p>Double-channel core-loss scans of frozen-phonon potentials no longer use another slice’s transmission function; runs differed by up to 11 % of the maximum (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/578">#578</a>).</p></li>
+<li><p>Monte Carlo plasmon deflections add as 2D vectors (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/617">#617</a>).</p></li>
+</ul>
+<p><strong>Measurements</strong></p>
+<ul class="simple">
+<li><p>Lazy waves and measurements chunked along the grid give the eager result instead of errors of order 1, a wrong shape or an exception (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/651">#651</a>).</p></li>
+<li><p>Interpolation of diffraction patterns, resampling detectors and line profiles are accurate to the precision of the data: float32 was off by up to 1.4e-4 of the maximum, float64 by 8e-5, and on CuPy float32 data could jump to the wrong node by up to 0.9 of the maximum (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/651">#651</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/659">#659</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/680">#680</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">azimuthal_average</span></code> with step weighting compares the radii with the bin centres in float64 on every array module. On CuPy before 14.0 the comparison ran in float32 and pixels on a bin edge fell into the neighbouring bin: half of the bins of a test pattern changed, by up to 4.4 % of the maximum. CPU results and results on CuPy from 14.0 do not change.</p></li>
+<li><p>Indexing a linear ensemble axis gives the right offset and sampling; a strided scan reported half its sampling (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/696">#696</a>). A scan axis indexed out of order keeps the coordinates of its first members, as in 1.0.11.</p></li>
+<li><p>The quantem export writes the offset of each axis as its origin (it wrote 0, which misplaced centred frequency axes and offset scans); unshifted diffraction patterns keep origin 0, as their data start at zero frequency, in the hyperspy export too.</p></li>
+<li><p>The hyperspy export passes the axes in the order of the data, and conversion from polar measurements keeps float64 (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/651">#651</a>).</p></li>
+<li><p>Plots with an overlaid axis ahead of an indexed one drew the wrong lines (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/624">#624</a>); a change of the lower colour limit updates the colorbar, and <code class="docutils literal notranslate"><span class="pre">compute()</span></code> refreshes derived state (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/669">#669</a>).</p></li>
+<li><p>Slice and grid-point counts are rounded as intended when the step divides the depth or extent exactly: 10.8 Å at 0.3 Å gave 37 slices instead of 36 (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/564">#564</a>).</p></li>
+<li><p>The quadrature integral tables are made for the sampling they are used at: a finite-projection potential rebuilt at another grid was up to 46 % of the maximum off (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/392">#392</a>).</p></li>
+<li><p>Float64 PRISM builds its plane waves in double precision instead of carrying single-precision round-off (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/586">#586</a>).</p></li>
+<li><p>Rotating Bloch waves that are already rotated continues the rotation instead of replacing it (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/695">#695</a>).</p></li>
+<li><p>Poisson noise needs exactly one dose argument (it gave a NaN dose), and scan noise keeps labels and units (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/695">#695</a>).</p></li>
+<li><p>Bloch waves honour site occupancy and select a beam whose excitation error equals the maximum (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/695">#695</a>).</p></li>
+<li><p>Normalized and downsampled waves keep their normalization: diffraction patterns of a downsampled probe summed to (N_new/N_old)², for example 0.196 instead of 1 (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/695">#695</a>).</p></li>
+</ul>
+</section>
+<section id="fixed-errors">
+<h3>Fixed: errors<a class="headerlink" href="#fixed-errors" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Detectors and apertures: hard apertures with a cutoff ensemble (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/647">#647</a>), plotting an annular detector (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/677">#677</a>), resampling finer than the waves (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/661">#661</a>).</p></li>
+<li><p>Measurements: interpolation to a given grid or two samplings (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/659">#659</a>), domain colouring with NaN, now drawn transparent (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/659">#659</a>), integer patterns, out-of-order indexing of a linear ensemble axis other than a scan axis (the coordinates were those of the first members), and several smaller cases in <code class="docutils literal notranslate"><span class="pre">set_logscale</span></code>, depth profiles and rotated Bloch ensembles (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/695">#695</a>).</p></li>
+<li><p>Plotting: <code class="docutils literal notranslate"><span class="pre">show(logscale=True,</span> <span class="pre">common_color_scale=True)</span></code> of images with a zero pixel or an all-zero member raised at draw time; the shared lower limit is now the smallest positive value of the ensemble, also after <code class="docutils literal notranslate"><span class="pre">set_logscale</span></code> or <code class="docutils literal notranslate"><span class="pre">set_value_limits</span></code> (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/711">#711</a>). 1D ensembles, log-scale line profiles (one margin rule, and a warning when nothing is positive), <code class="docutils literal notranslate"><span class="pre">show(units=...)</span></code> of line profiles now converts the axis (and raises for units that cannot be converted, such as <code class="docutils literal notranslate"><span class="pre">mrad</span></code> without an energy, where 1.0.11 ignored the argument), and a clear error for an invalid <code class="docutils literal notranslate"><span class="pre">show_atoms</span></code> plane.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">SMatrixArray.scan</span></code> raised for an unexpected keyword (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/318">#318</a>); the orientation matrices of <code class="docutils literal notranslate"><span class="pre">index_diffraction_spots</span></code> may again have leading axes of length 1 (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/696">#696</a>); NumPy integers work as <code class="docutils literal notranslate"><span class="pre">max_batch_multislice</span></code> (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/678">#678</a>); <code class="docutils literal notranslate"><span class="pre">LICENSE</span></code> is named correctly so the wheels contain it.</p></li>
+<li><p>Spot indexing with one orientation matrix per member (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/660">#660</a>); charge-density and GPAW potentials from frozen phonons, also with repeated cells (sigmas given per atom included) and chunks of several configurations (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/460">#460</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/695">#695</a>); PRISM with a CTF ensemble, exit planes and frozen phonons together.</p></li>
+<li><p>Transforms of lazy waves sliced to no scan positions (<code class="docutils literal notranslate"><span class="pre">waves[2:2]</span></code> followed by a detector or <code class="docutils literal notranslate"><span class="pre">apply_ctf</span></code>) raised <code class="docutils literal notranslate"><span class="pre">TypeError:</span> <span class="pre">ScanAxis</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">support</span> <span class="pre">the</span> <span class="pre">negative</span> <span class="pre">or</span> <span class="pre">empty</span> <span class="pre">index</span></code>; they return an empty result. An FFTW transform of an empty array raised “Invalid input striding” in some runs, depending on whether the array happened to be aligned (the buffer is now copied unless its strides are those of a C-ordered buffer), and CuPy raised for an FFT of an empty array, which now returns an empty array (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/715">#715</a>).</p></li>
+<li><p>Real-space multislice on a GPU failed to compile the Laplacian stencil with current numba and llvmlite (<code class="docutils literal notranslate"><span class="pre">NvvmError:</span> <span class="pre">Unsupported</span> <span class="pre">intrinsic:</span> <span class="pre">llvm.copysign.f64</span></code>); the stencil is now a CuPy kernel, as on <code class="docutils literal notranslate"><span class="pre">dev</span></code>, which also runs on ROCm (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/376">#376</a>). The CPU stencil is unchanged.</p></li>
+<li><p>Real-space multislice on the CPU aborted the whole process on macOS (<code class="docutils literal notranslate"><span class="pre">Numba</span> <span class="pre">workqueue</span> <span class="pre">threading</span> <span class="pre">layer</span> <span class="pre">is</span> <span class="pre">terminating:</span> <span class="pre">Concurrent</span> <span class="pre">access</span> <span class="pre">has</span> <span class="pre">been</span> <span class="pre">detected</span></code>) as soon as dask ran its Laplacian stencil from several threads, with every numba installation that has neither TBB nor OpenMP; the launches of the stencil now take turns under that layer and stay concurrent under the others.</p></li>
+<li><p>Python: <code class="docutils literal notranslate"><span class="pre">shrink_cell</span></code> under <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-O</span></code> (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/688">#688</a>), and <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">abtem</span></code> with a broken <code class="docutils literal notranslate"><span class="pre">mkl_fft</span></code> or GPAW (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/697">#697</a>).</p></li>
+<li><p>Docstrings of default slice thicknesses and the angular spread (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/695">#695</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/645">#645</a>).</p></li>
+</ul>
+</section>
+<section id="changed-behaviour">
+<h3>Changed: behaviour<a class="headerlink" href="#changed-behaviour" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>New errors instead of silently wrong results: non-positive maximum angles (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/678">#678</a>), stacking measurements with different axes (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/705">#705</a>), shrinking empty atoms or setting a misfitting ensemble axis (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/688">#688</a>), binning complex patterns (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/651">#651</a>).</p></li>
+<li><p>PRISM at a single position returns no position axis, as multislice does (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/563">#563</a>).</p></li>
+<li><p>The new keyword <code class="docutils literal notranslate"><span class="pre">correct_surfaces</span></code> of <code class="docutils literal notranslate"><span class="pre">CrystalPotential</span></code> computes the entrance and exit slices of a crystal of finite-projection potentials as in a slab; without it they are off by up to 50 % and 99 % in a periodic stack. It is off by default here, so results are unchanged, and on by default in 1.1; atoms near the entrance or exit plane give a warning (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/648">#648</a>).</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">LineScan</span></code> or <code class="docutils literal notranslate"><span class="pre">GridScan</span></code> with fewer than one position, also a line of zero length given a sampling, raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> where it was accepted and a scan failed later (<code class="docutils literal notranslate"><span class="pre">Images.interpolate_line(gpts=0)</span></code> returned an empty profile) (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/711">#711</a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">==</span></code> compares seeds and shapes exactly and no longer depends on operand order (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/670">#670</a>); it also tells different atoms apart (a potential with an atom moved by 1.2 Å compared equal).</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">normalization</span></code> arguments of <code class="docutils literal notranslate"><span class="pre">downsample</span></code> and <code class="docutils literal notranslate"><span class="pre">BlochWaves.calculate_exit_waves</span></code> are deprecated; the latter takes <code class="docutils literal notranslate"><span class="pre">normalize</span></code> (default <code class="docutils literal notranslate"><span class="pre">False</span></code>), as plane waves do (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/695">#695</a>).</p></li>
+<li><p>The declared minimum versions of dependencies are raised to versions that work: <code class="docutils literal notranslate"><span class="pre">numpy</span></code> excludes 2.1.0 and 2.1.1, where lazy results computed in dask threads promote float32 arrays by value and differ from eager ones; <code class="docutils literal notranslate"><span class="pre">matplotlib&gt;=3.8.4</span></code> and <code class="docutils literal notranslate"><span class="pre">dask&gt;=2025.1.0</span></code>, since the declared minimums cannot be imported with NumPy 2 (matplotlib below 3.8.4 requires <code class="docutils literal notranslate"><span class="pre">numpy&lt;2</span></code>; dask before 2025.1.0 does not defer to measurements as the right operand); <code class="docutils literal notranslate"><span class="pre">numba&gt;=0.63.1</span></code> except on macOS, since 0.61.0 to 0.62.1 crash building a potential on a GPU (macOS has no CUDA); on Intel Macs numba is below 0.63, the last version with wheels there, so pip installs numba 0.62, llvmlite 0.45 and NumPy below 2.4.</p></li>
+</ul>
+</section>
+<section id="known-issues">
+<h3>Known issues<a class="headerlink" href="#known-issues" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">RealSpaceMultislice(expansion_scope=&quot;full&quot;)</span></code> is not reliable yet. Its backscatter source is not linear in the incident wave, and unequal slice thicknesses add spurious reflections; the source is subtracted from the forward wave, so the transmitted wave is affected too, with or without <code class="docutils literal notranslate"><span class="pre">return_backscattered</span></code>. The backscattered waves (<code class="docutils literal notranslate"><span class="pre">return_backscattered=True</span></code>) are in addition back-propagated without their round-trip phase (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/685">#685</a>, <a class="reference external" href="https://github.com/abTEM/abTEM/pull/690">#690</a>). The fixes belong to a later release.</p></li>
+</ul>
+</section>
+</section>
+<section id="id2">
+<h2>1.0.11<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <p>A bugfix release on top of 1.0.10 with fixes ported from <code class="docutils literal notranslate"><span class="pre">dev</span></code>; no features and no new defaults.
 Plain potentials, plane-wave and probe multislice with default settings, ensembles of unweighted
 parameters, zarr round trips and the configuration defaults are bit-identical to 1.0.10 at the
 default float32 precision (checked on 66 scenarios).</p>
-<section id="fixed-results-that-change">
-<h3>Fixed: results that change<a class="headerlink" href="#fixed-results-that-change" title="Link to this heading">#</a></h3>
+<section id="id3">
+<h3>Fixed: results that change<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
 <p>Magnitudes are from small test systems and vary with the data.</p>
 <p><strong>4D-STEM and measurements</strong></p>
 <ul class="simple">
@@ -1925,8 +2145,8 @@ default float32 precision (checked on 66 scenarios).</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">excitations_weights</span></code> fails no longer on NumPy 2 (<code class="docutils literal notranslate"><span class="pre">np.math</span></code>). On CuPy 14.2 a lazy FFT in a dask worker thread no longer fails with <code class="docutils literal notranslate"><span class="pre">CUFFT_EXEC_FAILED</span></code> (see <code class="docutils literal notranslate"><span class="pre">cupy.fft-cache-size</span></code>).</p></li>
 </ul>
 </section>
-<section id="changed-behaviour">
-<h3>Changed: behaviour<a class="headerlink" href="#changed-behaviour" title="Link to this heading">#</a></h3>
+<section id="id4">
+<h3>Changed: behaviour<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p>abTEM reads <code class="docutils literal notranslate"><span class="pre">~/.config/abtem</span></code> and <code class="docutils literal notranslate"><span class="pre">$ABTEM_CONFIG</span></code> as well as dask’s configuration files (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/416">#416</a>); 1.0.10 ignored them. A leftover <code class="docutils literal notranslate"><span class="pre">cupy.fft-cache-size:</span> <span class="pre">0</span> <span class="pre">MB</span></code> there now disables the cuFFT plan cache.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">cupy.fft-cache-size</span></code>, ignored in 1.0.10, is read and defaults to <code class="docutils literal notranslate"><span class="pre">auto</span></code> (25 % of the device memory per thread); <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">MB</span></code> disables the cache, <code class="docutils literal notranslate"><span class="pre">-1</span></code> removes the bound, and a plan larger than the bound runs uncached with a warning.</p></li>
@@ -1936,8 +2156,8 @@ default float32 precision (checked on 66 scenarios).</p>
 </ul>
 </section>
 </section>
-<section id="id2">
-<h2>1.0.10<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<section id="id5">
+<h2>1.0.10<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
 <p>Features:</p>
 <ul class="simple">
 <li><p>Expanded real-space multislice with propagator- and fully-corrected algorithms, and backscattered waves (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/236">PR #236</a>)</p>
@@ -2002,16 +2222,16 @@ units introduced by the soft-edge redesign (<a class="reference external" href="
 previously read a different, non-functional key) (<a class="reference external" href="https://github.com/abTEM/abTEM/pull/321">PR #321</a>)</p></li>
 </ul>
 </section>
-<section id="id3">
-<h2>1.0.9<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<section id="id6">
+<h2>1.0.9<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <p>Dependencies:</p>
 <ul class="simple">
 <li><p>Support for <code class="docutils literal notranslate"><span class="pre">scipy&gt;=1.7</span></code> and <code class="docutils literal notranslate"><span class="pre">cupy&gt;=12</span></code>.</p></li>
 <li><p>Restricted Dask versions (<code class="docutils literal notranslate"><span class="pre">&gt;=2022.12.1,!=2025.12.*,!=2026.1.*</span></code>) to avoid an issue with Numba in the latest ones</p></li>
 </ul>
 </section>
-<section id="id4">
-<h2>1.0.8<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
+<section id="id7">
+<h2>1.0.8<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <p>Starting the changelog with version 1.0.8.</p>
 <p>Features:</p>
 <ul class="simple">
@@ -2091,15 +2311,22 @@ previously read a different, non-functional key) (<a class="reference external" 
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#upcoming-1-1-0">Upcoming: 1.1.0</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">1.0.11</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id1">1.0.12</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed-results-that-change">Fixed: results that change</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed-errors-and-crashes">Fixed: errors and crashes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed-errors">Fixed: errors</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-behaviour">Changed: behaviour</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#known-issues">Known issues</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">1.0.10</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">1.0.9</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">1.0.8</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id2">1.0.11</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id3">Fixed: results that change</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#fixed-errors-and-crashes">Fixed: errors and crashes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#id4">Changed: behaviour</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id5">1.0.10</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id6">1.0.9</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#id7">1.0.8</a></li>
 </ul>
   </nav></div>
 

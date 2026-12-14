@@ -982,12 +982,22 @@ document.addEventListener("DOMContentLoaded", () => {
 <span class="sd">    so planning for whatever buffer arrives would make the result depend on</span>
 <span class="sd">    where malloc happened to place it. Every buffer is instead brought to an</span>
 <span class="sd">    aligned, C-contiguous layout -- by copying when it is not in it already,</span>
-<span class="sd">    which changes no arithmetic -- so that it always gets the same plan.</span>
+<span class="sd">    which changes no arithmetic -- so that it always gets the same plan. The</span>
+<span class="sd">    layout is the strides of a C-ordered buffer of the same shape (an axis of</span>
+<span class="sd">    length 0 counts as 1, as for ``pyfftw.zeros_aligned``), which the plans are</span>
+<span class="sd">    made for and ``update_arrays`` requires: NumPy's ``c_contiguous`` flag</span>
+<span class="sd">    ignores the strides along axes of length 0 or 1, which an empty array or</span>
+<span class="sd">    ``x[None]`` can have otherwise.</span>
 
 <span class="sd">    A copy is a new buffer, so a caller passing ``overwrite_x=True`` must use the</span>
 <span class="sd">    returned result rather than expect its own array to hold it.</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">c_contiguous</span> <span class="ow">and</span> <span class="n">pyfftw</span><span class="o">.</span><span class="n">is_byte_aligned</span><span class="p">(</span><span class="n">array</span><span class="p">):</span>
+
+    <span class="n">c_strides</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="n">array</span><span class="o">.</span><span class="n">itemsize</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="n">axis</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:])</span>
+        <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">ndim</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">strides</span> <span class="o">==</span> <span class="n">c_strides</span> <span class="ow">and</span> <span class="n">pyfftw</span><span class="o">.</span><span class="n">is_byte_aligned</span><span class="p">(</span><span class="n">array</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">array</span>
     <span class="k">return</span> <span class="n">_fftw_aligned_copy</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
 
@@ -1073,7 +1083,7 @@ document.addEventListener("DOMContentLoaded", () => {
     <span class="k">def</span><span class="w"> </span><span class="nf">__getstate__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
         <span class="c1"># threading.local is not picklable, and a plan cache built on one</span>
         <span class="c1"># process/thread is not valid on another -- drop it rather than the</span>
-        <span class="c1"># object as a whole failing to pickle. FresnelPropagator's documented</span>
+        <span class="c1"># object as a whole failing to pickle. FreeSpacePropagator's documented</span>
         <span class="c1"># `propagator=` reuse argument invites sending an unused instance to</span>
         <span class="c1"># a dask.distributed worker before it has cached anything.</span>
         <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
@@ -1484,6 +1494,14 @@ document.addEventListener("DOMContentLoaded", () => {
             <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
             <span class="n">meta</span><span class="o">=</span><span class="n">xp</span><span class="o">.</span><span class="n">array</span><span class="p">((),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">_fft_dtype</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span>
         <span class="p">)</span>
+
+    <span class="k">if</span> <span class="mi">0</span> <span class="ow">in</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span> <span class="ow">and</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"s"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># CuPy, and torch 2.14's MKL transforms on the CPU, reject an array</span>
+        <span class="c1"># with a zero-length axis, a batch axis included. Without `s` the</span>
+        <span class="c1"># output has the input's shape; with one it is left to the backend.</span>
+        <span class="c1"># A zero-length transformed axis, which no public call produces, also</span>
+        <span class="c1"># returns empty here, where NumPy and FFTW raise.</span>
+        <span class="k">return</span> <span class="n">xp</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">_fft_dtype</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span>
 
     <span class="k">if</span> <span class="n">backend</span><span class="o">.</span><span class="n">tp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">backend</span><span class="o">.</span><span class="n">TorchNDArray</span><span class="p">):</span>
         <span class="n">_warn_slow_metal_fft_size</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">func_name</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">)</span>
